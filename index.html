@@ -165,6 +165,14 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 @media(max-width:480px){.ytl{display:none}.mhead{gap:8px}}
 .dock{padding:8px!important}#dnote{font-size:26px!important}.dinfo{margin-bottom:6px!important}
 .dock .mbar{margin:8px 0 0}
+.ytb{margin:0 0 12px}
+.ytrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ytrow input{flex:1 1 200px}
+.ytrow .yt{border:0}
+.ytl2{color:var(--chord);font-weight:600;padding:8px 4px}
+.ytf{margin-top:10px;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9}
+.ytf iframe{width:100%;height:100%;border:0;display:block}
+.ytb .note a{color:var(--chord)}
 .mnext{display:flex;gap:6px;overflow:hidden;margin-bottom:10px}
 .mnext span{flex:none;min-width:54px;padding:8px 6px;border-radius:12px;background:var(--s2);text-align:center;font-family:Manrope;font-weight:800;font-size:18px;line-height:1.1}
 .mnext span small{display:block;font-family:Inter;font-weight:600;font-size:11px;color:var(--soft)}
@@ -265,8 +273,9 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 <span class="art" id="mkey">G</span>
 <div><div id="mtitle" class="mt"></div><span id="martist" class="a"></span></div>
 <button id="mchg" aria-label="Trocar música" style="padding:8px 10px">Trocar</button>
-<a id="myt" class="yt" target="_blank" rel="noopener" href="#" aria-label="Ouvir no YouTube" title="YouTube"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M23 7.2a3 3 0 00-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 001 7.2 31 31 0 00.5 12a31 31 0 00.5 4.8 3 3 0 002.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 002.1-2.1 31 31 0 00.5-4.8 31 31 0 00-.5-4.8zM9.8 15.1V8.9L15.6 12z"/></svg><span class="ytl">YouTube</span></a>
+
 </div>
+<div id="mytbox"></div>
 <div class="sopt">
 <div class="pitch"><button id="mtm" aria-label="Meio tom abaixo">−</button><span id="mtk">Tom</span><button id="mtp" aria-label="Meio tom acima">+</button></div>
 <select id="sspd" aria-label="Velocidade"><option value="1100">Bem devagar</option><option value="750" selected>Devagar</option><option value="500">Normal</option></select>
@@ -523,12 +532,23 @@ function buildMS(){MS=[];if(!SRC)return;SRC.lines.forEach((l,li)=>{const base=Ma
 function mfl(){return SRC?flatKey((SRC.k+mshift+12)%12,SRC.m):false}
 const mT=c=>c?transName(c,mshift,mfl()):'';
 const reg=m=>m>=72?'aguda':m<60?'grave':'região central';
+const YT0={"deserto": "https://www.youtube.com/watch?v=YRcjjggqPtQ", "faz chover": "https://www.youtube.com/watch?v=S5c3BVsJgno", "espirito santo": "https://www.youtube.com/watch?v=3MWUJo83cvw", "yeshua": "https://www.youtube.com/watch?v=-jXNfWcO9t8", "lugar secreto": "https://www.youtube.com/watch?v=KHoFIsb8gXg", "ousado amor": "https://www.youtube.com/watch?v=wSKKEAnLTDw", "hosana": "https://www.youtube.com/watch?v=A47xrN5E94c", "aclame ao senhor": "https://www.youtube.com/watch?v=HH_xxJ0ZjC4", "deus de promessas": "https://www.youtube.com/watch?v=meiqsELWxNs", "bondade de deus": "https://www.youtube.com/watch?v=b5DN9mPxMEI", "ninguem explica deus": "https://www.youtube.com/watch?v=LYsaKn8FRhc", "te louvarei": "https://www.youtube.com/watch?v=4WJqF7Yy7zI", "agnus dei": "https://www.youtube.com/watch?v=-fFxNpkJEOs", "que se abram os ceus": "https://www.youtube.com/watch?v=tgJXQGJ7_3E"};
+const YTK='tc-yt';let YT={};try{YT=JSON.parse(localStorage.getItem(YTK)||'{}')}catch(e){}
+function ytId(u){const m=/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live)\/)([\w-]{11})/.exec(u||'');return m?m[1]:null}
+function ytBox(t,a){const k=norm(t),u=(k in YT)?YT[k]:YT0[k],id=ytId(u);
+  return`<div class="ytb" data-t="${esc(t)}" data-a="${esc(a||'')}">`+(id?`<div class="ytrow"><button class="yt" data-y="play" data-id="${id}">▶ Ouvir aqui</button><a class="ytl2" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Abrir no YouTube</a><button data-y="edit">Trocar link</button></div><div class="ytf" hidden></div>`
+   :`<div class="ytrow"><input type="url" inputmode="url" placeholder="Cole aqui o link do YouTube" aria-label="Link do YouTube" class="ytin"><button class="main" data-y="save">Salvar</button></div><p class="note">No YouTube, toque em Compartilhar e em Copiar link, depois cole aqui. Ou <a href="${esc(ytUrl(t,a))}" target="_blank" rel="noopener">procure a música no YouTube</a>.</p>`)+`</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('.ytb [data-y]');if(!b)return;const box=b.closest('.ytb'),t=box.dataset.t,a=box.dataset.a,k=norm(t);
+  if(b.dataset.y==='save'){const v=box.querySelector('.ytin').value.trim();if(!ytId(v)){box.querySelector('.note').textContent='Esse link não parece ser do YouTube. Copie de novo pelo botão Compartilhar.';return}YT[k]=v;try{localStorage.setItem(YTK,JSON.stringify(YT))}catch(_){}box.outerHTML=ytBox(t,a);return}
+  if(b.dataset.y==='edit'){YT[k]='';try{localStorage.setItem(YTK,JSON.stringify(YT))}catch(_){}box.outerHTML=ytBox(t,a);return}
+  if(b.dataset.y==='play'){const f=box.querySelector('.ytf');if(!f.hidden){f.hidden=true;f.innerHTML='';b.textContent='▶ Ouvir aqui';return}
+    f.innerHTML=`<iframe src="https://www.youtube.com/embed/${b.dataset.id}?playsinline=1&rel=0" title="Vídeo do YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;f.hidden=false;b.textContent='✕ Fechar vídeo'}});
 function ytUrl(t,a){return'https://www.youtube.com/results?search_query='+encodeURIComponent((t+' '+(a||'')).trim())}
 function setSource(src,start=0){
   SRC=src;mshift=0;buildMS();mi=Math.min(start,Math.max(0,MS.length-1));stopAuto();
   $('trainer').hidden=false;
   $('mtitle').textContent=src.t;$('martist').textContent=(src.a||'')+(src.sug?' · acordes sugeridos pelo app':'');
-  $('myt').href=ytUrl(src.t,src.a);renderSeq();drawM(false);
+  $('mytbox').innerHTML=ytBox(src.t,src.a);renderSeq();drawM(false);
 }
 function lineChords(l){if(l.ch&&l.ch.length)return l.ch;const o=[];l.cs.forEach(c=>{if(c&&o.at(-1)!==c)o.push(c)});return o}
 function renderSeq(){
@@ -735,7 +755,7 @@ let songShift=0,songI=null;
 function openSong(i,d=0){songI=i;songShift=((d%12)+18)%12-6;$('song').hidden=false;renderSong();$('song').scrollIntoView({block:'start'})}
 function renderSong(){const s=SONGS[songI],tk=(s.k+songShift+12)%12,fl=flatKey(tk,s.m),T=n=>transName(n,songShift,fl);
   const pm=PDFS.findIndex(x=>norm(x.t)===norm(s.t));
-  $('song').innerHTML=`<div class="mhead"><span class="art" style="background:${hue(tk)}">${esc(keyName(tk,s.m))}</span><div><div class="mt">${esc(s.t)}</div><span class="a">${esc(s.a||'Artista não informado')} · tom original ${esc(keyName(s.k,s.m))}</span></div><a class="yt" target="_blank" rel="noopener" href="${esc(ytUrl(s.t,s.a))}">YouTube</a></div>
+  $('song').innerHTML=`<div class="mhead"><span class="art" style="background:${hue(tk)}">${esc(keyName(tk,s.m))}</span><div><div class="mt">${esc(s.t)}</div><span class="a">${esc(s.a||'Artista não informado')} · tom original ${esc(keyName(s.k,s.m))}</span></div></div>${ytBox(s.t,s.a)}
   ${pm>=0?`<button id="spm" class="wide main" style="margin-bottom:10px">Tocar a cifra melódica desta música</button>`:''}
   <div class="row"><button id="sd" aria-label="Meio tom abaixo">− ½ tom</button><strong style="font-family:Manrope;font-size:28px">${esc(keyName(tk,s.m))}</strong><button id="su" aria-label="Meio tom acima">+ ½ tom</button>${res?'<button id="sk">Usar tom analisado ('+esc(keyName((res.key.k+shift+12)%12,res.key.m))+')</button>':''}</div>
   <svg id="kb3" class="kb" viewBox="0 0 735 121" role="img" aria-label="Acorde no teclado"></svg><p id="kb3n" class="note">Toque num acorde para ver no teclado.</p>
