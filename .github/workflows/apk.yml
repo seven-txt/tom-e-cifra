@@ -1,0 +1,51 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['index.html', 'songs.json', 'android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Copiar o app para dentro do APK
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp index.html songs.json android/app/src/main/assets/
+
+      - name: Compilar
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle assembleDebug --no-daemon
+
+      - name: Publicar o APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk tom-e-cifra.apk
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk tom-e-cifra.apk --target "$GITHUB_SHA" \
+            --title "Tom e cifra (APK)" \
+            --notes "Baixe o tom-e-cifra.apk abaixo no celular Android e instale. Gerado de ${GITHUB_REF_NAME} (${GITHUB_SHA::7})."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tom-e-cifra-apk
+          path: tom-e-cifra.apk
