@@ -766,7 +766,7 @@ async function importPdfs(files,st){let nc=0,nm=0;const bad=[];
     catch(err){bad.push(f.name)}}
   if(nc)try{await IDB.set('cifs',CIFS)}catch(e){}
   listM();mergeCifs();
-  const msg=(nc||nm)?'Pronto: '+[nc?nc+' cifras com letra':'',nm?nm+' cifras melódicas':''].filter(Boolean).join(' e ')+'.':'Não encontrei cifras nesse PDF. Ele pode ser escaneado (foto), e aí o app não consegue ler o texto.';
+  const msg=(nc||nm)?'Pronto: '+[nc?nc+' cifras com letra':'',nm?nm+' cifras melódicas':''].filter(Boolean).join(' e ')+'.'+(nc&&!nm?' Esse PDF só tem acordes e letra, sem as notas da melodia (sol, lá, si…). As músicas dele ficam na aba Cifras. Para a aba Melódica, carregue os PDFs que têm as notas, como o Gospel 2, o Gospel 3 e o das 100 cifras.':''):'Não encontrei cifras nesse PDF. Ele pode ser escaneado (foto), e aí o app não consegue ler o texto.';
   const m2=msg+(bad.length?' Não consegui abrir: '+bad.join(', ')+'. Verifique a internet e tente de novo.':'');st(m2);return m2}
 function saveP(){try{localStorage.setItem('tc-pdfsongs',JSON.stringify(PDFS))}catch(e){$('mst').textContent='As músicas foram lidas, mas o celular não deixou guardar tudo. Elas ficam até você fechar o app.'}}
 function listM(){const q=norm($('mq').value);const L=PDFS.map((s,i)=>i).filter(i=>!q||norm(PDFS[i].t+' '+PDFS[i].a).includes(q));
