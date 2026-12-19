@@ -46,7 +46,7 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk tom-e-cifra.apk
           gh release delete apk --yes --cleanup-tag || true
           gh release create apk tom-e-cifra.apk --target "$GITHUB_SHA" \
-            --title "Tom e cifra (APK)" \
+            --title "Galo Mago Music (APK)" \
             --notes "Baixe o tom-e-cifra.apk abaixo no celular Android e instale. Gerado de ${GITHUB_REF_NAME} (${GITHUB_SHA::7})."
 
       - uses: actions/upload-artifact@v4
