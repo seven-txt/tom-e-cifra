@@ -112,9 +112,16 @@ public class MainActivity extends Activity {
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
                 pick.setType("*/*");
-                pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "video/*"});
-                Intent chooser = Intent.createChooser(pick, "Escolher áudio");
-                if (params.isCaptureEnabled()) {
+                boolean pdf = false;
+                for (String t : params.getAcceptTypes()) {
+                    if (t != null && t.contains("pdf")) pdf = true;
+                }
+                pick.putExtra(Intent.EXTRA_MIME_TYPES, pdf ? new String[]{"application/pdf"} : new String[]{"audio/*", "video/*"});
+                if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                    pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                }
+                Intent chooser = Intent.createChooser(pick, pdf ? "Escolher PDFs" : "Escolher áudio");
+                if (!pdf && params.isCaptureEnabled()) {
                     Intent rec = new Intent(android.provider.MediaStore.Audio.Media.RECORD_SOUND_ACTION);
                     if (rec.resolveActivity(getPackageManager()) != null) {
                         chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{rec});
@@ -163,8 +170,14 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == REQ_FILE && fileCallback != null) {
             Uri[] result = null;
-            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                result = new Uri[]{data.getData()};
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                    int n = data.getClipData().getItemCount();
+                    result = new Uri[n];
+                    for (int i = 0; i < n; i++) result[i] = data.getClipData().getItemAt(i).getUri();
+                } else if (data.getData() != null) {
+                    result = new Uri[]{data.getData()};
+                }
             }
             fileCallback.onReceiveValue(result);
             fileCallback = null;
