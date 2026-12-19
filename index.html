@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c0e12">
-<title>Tom e cifra</title>
+<title>Galo Mago Music</title>
 <meta name="claude:search" content="App escuro para tecladistas com três abas: Tom descobre o tom e os acordes da música pelo microfone ao vivo ou por gravação, com onda sonora marcada pelos acordes; Cifras traz um repertório gospel com tom, acordes e link do YouTube; Melódica lê PDFs de cifra melódica e mostra uma tecla por vez no teclado, com mão, dedo e som.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Inter:wght@400;600&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -200,7 +200,7 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 <body>
 <div class="top"><div class="in">
 <div class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#06140e" stroke-width="2.4" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 8v8"/></svg></div>
-<h1>Tom e cifra</h1>
+<h1>Galo Mago Music</h1>
 </div></div>
 
 <main>
@@ -210,7 +210,7 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 <div>
 <div class="card">
 <div class="np">
-<div class="ring" id="keyring"><div><b id="r-key">—</b><small>tom</small></div></div>
+<div class="ring" id="keyring"><div><b id="r-key">—</b><small id="r-pct">tom</small></div></div>
 <div><div id="wtitle">Nenhuma música ainda</div><span id="r-key2">Toque em "Ao vivo" e deixe a música tocando perto do celular</span></div>
 </div>
 <div class="wave" id="wbox"><canvas id="wave" aria-label="Onda sonora com os acordes"></canvas></div>
@@ -487,10 +487,14 @@ function trSel(){
 function show(){
   if(!res)return;const k=res.key,tk=(k.k+shift+12)%12,fl=flatKey(tk,k.m);
   if(res.live){const o=$('tr').options[6];if(!o||!o.textContent.startsWith(keyName(k.k,k.m)+' '))trSel()}
-  $('r-key').textContent=keyName(tk,k.m);$('keyring').style.setProperty('--p',Math.round(Math.max(.15,Math.min(1,(res.keys[0].s-res.keys[1].s)*6+.35))*100)+'%');drawWave();
+  $('r-key').textContent=keyName(tk,k.m);const ex=res.keys.map(x=>Math.exp((x.s-res.keys[0].s)*14)),et=ex.reduce((a,b)=>a+b,0),p0=Math.round(ex[0]/et*100),p1=Math.round(ex[1]/et*100);
+  const dia=k.m?{0:'m',2:'°',3:'',5:'m',7:'m',8:'',10:''}:{0:'',2:'m',4:'m',5:'',7:'',9:'m',11:'°'};let td=0,fd=0;
+  res.segs.forEach(g=>{const c=parseChord(g.name);if(!c)return;const d=(g.e||0)-(g.b||0)||1,q=/°|dim/.test(c.suf)?'°':/^m(?!aj)/.test(c.suf)?'m':'',dd=(c.root-k.k+12)%12;td+=d;if(dia[dd]===q||(k.m&&dd===7&&q===''))fd+=d});
+  const fit=td?Math.round(fd/td*100):null;
+  $('keyring').style.setProperty('--p',p0+'%');$('r-pct').textContent=res.segs.length?p0+'%':'tom';drawWave();
   const rel=k.m?keyName((tk+3)%12,0):keyName((tk+9)%12,1);
   const conf=Math.round(Math.max(0,Math.min(1,(res.keys[0].s-res.keys[1].s)*8+.5))*100);
-  $('r-key2').textContent=keyPT(tk,k.m)+' · relativo '+rel;
+  $('r-key2').textContent=keyPT(tk,k.m)+' · '+p0+'% de certeza'+(res.segs.length>1?' · 2ª opção: '+keyName((res.keys[1].k+shift+12)%12,res.keys[1].m)+' '+p1+'%':'')+(fit!=null?' · '+fit+'% dos acordes no campo harmônico':'');
   const T=n=>transName(n,shift,fl);
   $('tl').innerHTML=res.segs.map((g,i)=>`<button data-i="${i}" style="--c:${hue(parseChord(g.name).root+shift)}">${esc(T(g.name))}</button>`).join('')||'<p class="note">Nenhum acorde ainda.</p>';
   // cifra melódica: agrupa segmentos consecutivos em linhas
