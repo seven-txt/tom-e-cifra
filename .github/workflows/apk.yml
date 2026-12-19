@@ -43,13 +43,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk tom-e-cifra.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk galo-mago-music.apk
           gh release delete apk --yes --cleanup-tag || true
-          gh release create apk tom-e-cifra.apk --target "$GITHUB_SHA" \
+          gh release create apk galo-mago-music.apk --target "$GITHUB_SHA" \
             --title "Galo Mago Music (APK)" \
-            --notes "Baixe o tom-e-cifra.apk abaixo no celular Android e instale. Gerado de ${GITHUB_REF_NAME} (${GITHUB_SHA::7})."
+            --notes "Baixe o galo-mago-music.apk abaixo no celular Android e instale. Gerado de ${GITHUB_REF_NAME} (${GITHUB_SHA::7})."
 
       - uses: actions/upload-artifact@v4
         with:
-          name: tom-e-cifra-apk
-          path: tom-e-cifra.apk
+          name: galo-mago-music-apk
+          path: galo-mago-music.apk
