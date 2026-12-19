@@ -30,8 +30,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Color.parseColor("#14161C"));
-        getWindow().setNavigationBarColor(Color.parseColor("#14161C"));
+        getWindow().setStatusBarColor(Color.parseColor("#0c0e12"));
+        getWindow().setNavigationBarColor(Color.parseColor("#0c0e12"));
 
         // Serve os arquivos do app em https:// para o microfone (getUserMedia) e o fetch funcionarem.
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
                 .build();
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#14161C"));
+        web.setBackgroundColor(Color.parseColor("#0c0e12"));
         setContentView(web);
 
         WebSettings s = web.getSettings();
