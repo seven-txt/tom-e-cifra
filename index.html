@@ -211,8 +211,8 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 .sheet.lyr .cl{margin:4px 0}
 .impbox{background:#151922;border:1px dashed var(--line);border-radius:14px;padding:12px 14px;margin:12px 0}
 .impbox p{margin:0 0 10px}
-.impbar{margin:10px 0 4px}
-.impbar .note{margin:6px 0 0}
+.impbar{margin:10px 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.impbar .note{margin:0;flex-basis:100%}
 </style>
 </head>
 <body>
@@ -276,7 +276,7 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 <input id="q" type="search" placeholder="Buscar música ou artista" aria-label="Buscar música ou artista" style="flex:1 1 200px">
 <select id="fk" aria-label="Filtrar por tom" style="flex:1 1 140px"><option value="">Todos os tons</option></select>
 </div>
-<div class="impbar"><label class="btn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3 3 3-3"/></svg>Carregar PDFs com letra<input id="cpdf" type="file" multiple accept="application/pdf,.pdf"></label><p id="cst" class="note" aria-live="polite">Carregue seus PDFs de cifra uma vez. Depois cada música abre com a letra e as cifras em cima das palavras.</p></div>
+<div class="impbar"><label class="btn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3 3 3-3"/></svg>Carregar PDFs<input id="cpdf" type="file" multiple accept="application/pdf,.pdf"></label><button id="cclr" hidden>Apagar músicas</button><p id="cst" class="note" aria-live="polite"></p></div>
 <div id="list" class="list"></div>
 <button id="more" hidden class="wide" style="margin-top:10px">Mostrar mais</button>
 </div>
@@ -731,14 +731,17 @@ const IDB={p:null,open(){return this.p||(this.p=new Promise((ok,no)=>{const r=in
 let CIFS=[];
 const artOk=(a,b)=>{a=norm(a||'').replace(/[^a-z0-9 ]/g,' ').trim();b=norm(b||'').replace(/[^a-z0-9 ]/g,' ').trim();if(!a||!b)return true;const w=a.split(/\s+/).filter(x=>x.length>2);return w.some(x=>b.includes(x))};
 const same=(x,y)=>norm(x.t)===norm(y.t)&&artOk(x.a,y.a);
-function mergeCifs(){SONGS=SONGS.filter(x=>!x.x);SONGS.forEach(x=>delete x.ci);
-  const by=new Map;SONGS.forEach((x,i)=>{const k=norm(x.t);if(!by.has(k))by.set(k,[]);by.get(k).push(i)});
-  CIFS.forEach((c,ci)=>{const L=by.get(norm(c.t))||[];let i=L.find(j=>SONGS[j].ci==null&&norm(SONGS[j].a)===norm(c.a));if(i==null)i=L.find(j=>SONGS[j].ci==null);
-    if(i!=null)SONGS[i].ci=ci;else SONGS.push({t:c.t,a:c.a,k:c.k,m:c.m,c:c.c,p:c.c,x:1,ci})});
-  SONGS.forEach(x=>{x.lm=PDFS.some(y=>same(x,y))?1:0});
-  PDFS.forEach(x=>{if(!SONGS.some(y=>same(x,y))&&!CIFS.some(c=>same(c,x))){const cs=[...new Set(x.lines.flatMap(l=>l.ch&&l.ch.length?l.ch:l.cs||[]).filter(Boolean))];SONGS.push({t:x.t,a:x.a,k:x.k,m:x.m,c:cs.slice(0,40),p:cs,x:1,lm:1});by.set(norm(x.t),[])}});
-  if($('cst'))$('cst').textContent=CIFS.length?CIFS.length+' músicas com letra carregadas dos seus PDFs.':'';
-  filt();if(songI!=null&&!$('song').hidden&&SONGS[songI])renderSong()}
+function dedupe(L){const seen=new Set;return L.filter(x=>{const k=norm(x.t).replace(/[^a-z0-9]/g,'')+'|'+norm(x.a||'').replace(/[^a-z0-9]/g,'');if(seen.has(k))return false;seen.add(k);return true})}
+function mergeCifs(){const cur=songI!=null&&SONGS[songI]?SONGS[songI]:null;SONGS=[];
+  CIFS.forEach((c,ci)=>SONGS.push({t:c.t,a:c.a,k:c.k,m:c.m,c:c.c,p:c.c,ci,lm:PDFS.some(y=>same(c,y))?1:0}));
+  PDFS.forEach(x=>{if(!CIFS.some(c=>same(c,x))){const cs=[...new Set(x.lines.flatMap(l=>l.ch&&l.ch.length?l.ch:l.cs||[]).filter(Boolean))];SONGS.push({t:x.t,a:x.a,k:x.k,m:x.m,c:cs.slice(0,40),p:cs,lm:1})}});
+  SONGS.sort((a,b)=>norm(a.t).localeCompare(norm(b.t)));
+  const fv=$('fk').value,keys=new Map;SONGS.forEach(s=>keys.set(s.k+'|'+s.m,(keys.get(s.k+'|'+s.m)||0)+1));
+  $('fk').length=1;[...keys].sort((a,b)=>b[1]-a[1]).forEach(([k,c])=>{const[a,m]=k.split('|').map(Number);$('fk').add(new Option(keyName(a,m)+' · '+keyPT(a,m)+' ('+c+')',k))});if(keys.has(fv))$('fk').value=fv;
+  $('cst').textContent=SONGS.length?SONGS.length+' músicas carregadas dos seus PDFs.':'Toque em "Carregar PDFs" e escolha seus PDFs de cifra (pode marcar vários). As músicas aparecem aqui com a letra e as cifras em cima das palavras.';
+  $('cclr').hidden=!SONGS.length;
+  filt();songI=cur?SONGS.findIndex(x=>x.t===cur.t&&x.a===cur.a):null;if(songI<0)songI=null;
+  if(songI!=null&&!$('song').hidden)renderSong();else if(songI==null)$('song').hidden=true}
 function sheetHTML(b,T){let h='';
   for(const x of b){
     if(x[0]==='s')h+=`<h4>${esc(x[1])}</h4>`;
@@ -753,18 +756,18 @@ function sheetHTML(b,T){let h='';
       h+=`<div class="lc">${o}</div>`}}
   return h}
 function melBlocks(s){const b=[];let sec='';for(const l of s.lines){if(l.sec&&l.sec!==sec){b.push(['s',l.sec]);sec=l.sec}b.push(['r',l.ch||[],l.ly||''])}return b}
-async function importPdfs(files,st){let nc=0,nm=0;
+async function importPdfs(files,st){let nc=0,nm=0;const bad=[];
   for(const f of files){const nmf=f.name.replace(/\.pdf$/i,'');st('Abrindo '+f.name+'…');
     try{const lines=await pdfText(await f.arrayBuffer(),p=>st('Lendo '+f.name+'… '+Math.round(p*100)+'%'));
-      const mel=parseSongs(lines,nmf);let cif=parseCifras(lines,nmf);
+      let mel=parseSongs(lines,nmf),cif=parseCifras(lines,nmf);
       if(mel.length>=cif.length*.5){cif=[]}
-      if(mel.length){const seen=new Set(mel.map(s=>norm(s.t)));PDFS=PDFS.filter(s=>!seen.has(norm(s.t))).concat(mel);saveP();nm+=mel.length}
-      if(cif.length){CIFS=CIFS.filter(s=>s.f!==nmf).concat(cif);nc+=cif.length}}
-    catch(err){st('Não consegui abrir '+f.name+' ('+err.message+'). Verifique a internet na primeira vez e tente de novo.');return}}
+      if(mel.length){mel=dedupe(mel);const seen=new Set(mel.map(s=>norm(s.t)));PDFS=dedupe(PDFS.filter(s=>!seen.has(norm(s.t))).concat(mel));saveP();nm+=mel.length}
+      if(cif.length){cif=dedupe(cif);const ks=new Set(cif.map(x=>norm(x.t)+'|'+norm(x.a)));CIFS=dedupe(CIFS.filter(s=>s.f!==nmf&&!ks.has(norm(s.t)+'|'+norm(s.a))).concat(cif));nc+=cif.length}}
+    catch(err){bad.push(f.name)}}
   if(nc)try{await IDB.set('cifs',CIFS)}catch(e){}
   listM();mergeCifs();
   const msg=(nc||nm)?'Pronto: '+[nc?nc+' cifras com letra':'',nm?nm+' cifras melódicas':''].filter(Boolean).join(' e ')+'.':'Não encontrei cifras nesse PDF. Ele pode ser escaneado (foto), e aí o app não consegue ler o texto.';
-  st(msg);return msg}
+  const m2=msg+(bad.length?' Não consegui abrir: '+bad.join(', ')+'. Verifique a internet e tente de novo.':'');st(m2);return m2}
 function saveP(){try{localStorage.setItem('tc-pdfsongs',JSON.stringify(PDFS))}catch(e){$('mst').textContent='As músicas foram lidas, mas o celular não deixou guardar tudo. Elas ficam até você fechar o app.'}}
 function listM(){const q=norm($('mq').value);const L=PDFS.map((s,i)=>i).filter(i=>!q||norm(PDFS[i].t+' '+PDFS[i].a).includes(q));
   $('mq').hidden=!PDFS.length;$('mcnt').textContent=PDFS.length?PDFS.length+' músicas':'';
@@ -773,6 +776,7 @@ $('mlist').addEventListener('click',e=>{const b=e.target.closest('button[data-m]
 $('mq').addEventListener('input',listM);
 $('mchg').addEventListener('click',()=>{stopAuto();$('trainer').hidden=true;$('mlist').closest('.card').scrollIntoView({block:'start'})});
 $('mpdf').addEventListener('change',async e=>{const f=[...e.target.files];if(f.length)await importPdfs(f,t=>$('mst').textContent=t);e.target.value=''});
+$('cclr').addEventListener('click',async()=>{if(!confirm('Apagar todas as músicas carregadas? Você pode carregar os PDFs de novo depois.'))return;CIFS=[];PDFS=[];saveP();try{await IDB.set('cifs',[])}catch(e){}listM();songI=null;mergeCifs()});
 $('cpdf').addEventListener('change',async e=>{const f=[...e.target.files];if(f.length)await importPdfs(f,t=>$('cst').textContent=t);e.target.value=''});
 function melInit(){try{PDFS=JSON.parse(localStorage.getItem('tc-pdfsongs')||'[]')}catch(e){PDFS=[]}listM();
   if(PDFS.some(x=>!x.v))$('mst').textContent='Abra seus PDFs de novo para ver as músicas com as seções (Estrofe, Refrão) no novo formato.';
@@ -895,11 +899,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includ
 drawKb($('kb'),[],[],[]);drawKb($('kb4'),[],[],[]);trSel();melInit();
 const h0=location.hash.slice(1);if(['rep','mel'].includes(h0))tab(h0);
 (async()=>{
-  try{SONGS=window.SONGS_DATA||await (await fetch('songs.json')).json()}catch(e){SONGS=[]}
-  const keys=new Map;SONGS.forEach(s=>keys.set(s.k+'|'+s.m,(keys.get(s.k+'|'+s.m)||0)+1));
-  [...keys].sort((a,b)=>b[1]-a[1]).forEach(([k,c])=>{const[a,m]=k.split('|').map(Number);$('fk').add(new Option(keyName(a,m)+' · '+keyPT(a,m)+' ('+c+')',k))});
-  filt();
-  try{CIFS=(await IDB.get('cifs'))||[]}catch(e){CIFS=[]}if(CIFS.length||PDFS.length)mergeCifs();
+  try{CIFS=(await IDB.get('cifs'))||[]}catch(e){CIFS=[]}CIFS=dedupe(CIFS);PDFS=dedupe(PDFS);mergeCifs();
   addEventListener('claude:export',e=>e.detail.setRows('#list',filtered.map(i=>({Música:SONGS[i].t,Artista:SONGS[i].a,Tom:keyName(SONGS[i].k,SONGS[i].m),Acordes:SONGS[i].c.join(' ')}))));
 })();
 runDemo().catch(()=>st('Toque em "Ao vivo" para começar.'));
