@@ -6,6 +6,10 @@ on:
     paths: ['index.html', 'songs.json', 'android/**', '.github/workflows/apk.yml']
   workflow_dispatch:
 
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
