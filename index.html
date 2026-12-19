@@ -213,6 +213,10 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 .impbox p{margin:0 0 10px}
 .impbar{margin:10px 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .impbar .note{margin:0;flex-basis:100%}
+.guess{margin:4px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#141922}
+.guess h3{margin:0 0 6px;font-size:14px}
+.guess .list button{padding:6px 10px}
+.guess .note{margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -231,6 +235,7 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 <div class="ring" id="keyring"><div><b id="r-key">—</b><small id="r-pct">tom</small></div></div>
 <div><div id="wtitle">Nenhuma música ainda</div><span id="r-key2">Toque em "Ao vivo" e deixe a música tocando perto do celular</span></div>
 </div>
+<div id="guess" hidden></div>
 <div class="wave" id="wbox"><canvas id="wave" aria-label="Onda sonora com os acordes"></canvas></div>
 <div class="tr">
 <button class="play" id="wplay" aria-label="Tocar ou pausar"><svg id="wico" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></button>
@@ -504,6 +509,21 @@ function trSel(){
   for(let d=-6;d<=6;d++){const o=document.createElement('option');o.value=d;o.textContent=k?(d==0?keyName(k.k,k.m)+' •':keyName((k.k+d+12)%12,k.m)+' ('+(d>0?'+':'')+d+')'):(d==0?'Original':(d>0?'+':'')+d+' semitons');sel.appendChild(o)}
   sel.value=shift;
 }
+
+/* ---------- qual música é? (compara acordes com os PDFs carregados) ---------- */
+let guessKey='';
+const triQ=suf=>/°|dim/.test(suf)?'°':/^m(?!aj)/.test(suf)?'m':'';
+function degProfile(names,k,w){const P=new Map;names.forEach((n,i)=>{const c=parseChord(n);if(!c)return;const key=((c.root-k+12)%12)+triQ(c.suf);P.set(key,(P.get(key)||0)+(w?w[i]:1))});return P}
+function bigr(names,k){const d=[];names.forEach(n=>{const c=parseChord(n);if(!c)return;const x=((c.root-k+12)%12)+triQ(c.suf);if(d.at(-1)!==x)d.push(x)});const B=new Set;for(let i=1;i<d.length;i++)B.add(d[i-1]+'>'+d[i]);return B}
+function guessSongs(){const box=$('guess');if(!res||!SONGS.length||res.segs.length<3){box.hidden=true;return}
+  const sig=SONGS.length+'|'+res.segs.length+'|'+res.key.k+res.key.m;if(sig===guessKey)return;guessKey=sig;
+  const k=res.key,rb=x=>x.m?(x.k+3)%12:x.k,D=degProfile(res.segs.map(g=>g.name),rb(k),res.segs.map(g=>Math.max(.2,(g.e||0)-(g.b||0)||1)));let dt=0;D.forEach(v=>dt+=v);const Bd=bigr(res.segs.map(g=>g.name),rb(k));
+  const sc=SONGS.map((s,i)=>{const S=degProfile(s.c,rb(s));if(!S.size)return{i,v:-1};let hit=0;D.forEach((v,key)=>{if(S.has(key))hit+=v});let miss=0;S.forEach((_,key)=>{if(!D.has(key))miss++});
+    const Bs=bigr(s.p,rb(s));let bh=0;Bd.forEach(b=>{if(Bs.has(b))bh++});
+    return{i,v:hit/dt-.35*miss/S.size+(Bd.size?.25*bh/Bd.size-.1:0)}}).filter(x=>x.v>.45).sort((a,b)=>b.v-a.v).slice(0,5);
+  if(!sc.length){box.hidden=false;box.innerHTML='<div class="guess"><h3>Qual música é?</h3><p class="note">Nenhuma música parecida nos seus PDFs ainda. Deixe tocar mais um pouco.</p></div>';return}
+  box.hidden=false;box.innerHTML=`<div class="guess"><h3>Pode ser uma destas (dos seus PDFs):</h3><div class="list">${sc.map(x=>{const s=SONGS[x.i];return`<button data-g="${x.i}"><span class="art" style="background:${hue(s.k)}">${esc(keyName(s.k,s.m))}</span><span><strong>${esc(s.t)}</strong><span class="a">${esc(s.a||'')}</span></span><b>${Math.round(Math.max(.3,Math.min(.95,x.v/1.3))*100)}%</b></button>`}).join('')}</div><p class="note">Comparo os acordes que ouvi com os das músicas carregadas. Toque numa para abrir a cifra no tom que está tocando.</p></div>`}
+$('guess').addEventListener('click',e=>{const b=e.target.closest('button[data-g]');if(!b||!res)return;const i=+b.dataset.g,s=SONGS[i];tab('rep');openSong(i,(res.key.k+shift)-s.k)});
 function show(){
   if(!res)return;const k=res.key,tk=(k.k+shift+12)%12,fl=flatKey(tk,k.m);
   if(res.live){const o=$('tr').options[6];if(!o||!o.textContent.startsWith(keyName(k.k,k.m)+' '))trSel()}
@@ -511,7 +531,7 @@ function show(){
   const dia=k.m?{0:'m',2:'°',3:'',5:'m',7:'m',8:'',10:''}:{0:'',2:'m',4:'m',5:'',7:'',9:'m',11:'°'};let td=0,fd=0;
   res.segs.forEach(g=>{const c=parseChord(g.name);if(!c)return;const d=(g.e||0)-(g.b||0)||1,q=/°|dim/.test(c.suf)?'°':/^m(?!aj)/.test(c.suf)?'m':'',dd=(c.root-k.k+12)%12;td+=d;if(dia[dd]===q||(k.m&&dd===7&&q===''))fd+=d});
   const fit=td?Math.round(fd/td*100):null;
-  $('keyring').style.setProperty('--p',p0+'%');$('r-pct').textContent=res.segs.length?p0+'%':'tom';drawWave();
+  $('keyring').style.setProperty('--p',p0+'%');$('r-pct').textContent=res.segs.length?p0+'%':'tom';drawWave();guessSongs();
   const rel=k.m?keyName((tk+3)%12,0):keyName((tk+9)%12,1);
   const conf=Math.round(Math.max(0,Math.min(1,(res.keys[0].s-res.keys[1].s)*8+.5))*100);
   $('r-key2').textContent=keyPT(tk,k.m)+' · '+p0+'% de certeza'+(res.segs.length>1?' · 2ª opção: '+keyName((res.keys[1].k+shift+12)%12,res.keys[1].m)+' '+p1+'%':'')+(fit!=null?' · '+fit+'% dos acordes no campo harmônico':'');
@@ -733,8 +753,8 @@ const artOk=(a,b)=>{a=norm(a||'').replace(/[^a-z0-9 ]/g,' ').trim();b=norm(b||''
 const same=(x,y)=>norm(x.t)===norm(y.t)&&artOk(x.a,y.a);
 function dedupe(L){const seen=new Set;return L.filter(x=>{const k=norm(x.t).replace(/[^a-z0-9]/g,'')+'|'+norm(x.a||'').replace(/[^a-z0-9]/g,'');if(seen.has(k))return false;seen.add(k);return true})}
 function mergeCifs(){const cur=songI!=null&&SONGS[songI]?SONGS[songI]:null;SONGS=[];
-  CIFS.forEach((c,ci)=>SONGS.push({t:c.t,a:c.a,k:c.k,m:c.m,c:c.c,p:c.c,ci,lm:PDFS.some(y=>same(c,y))?1:0}));
-  PDFS.forEach(x=>{if(!CIFS.some(c=>same(c,x))){const cs=[...new Set(x.lines.flatMap(l=>l.ch&&l.ch.length?l.ch:l.cs||[]).filter(Boolean))];SONGS.push({t:x.t,a:x.a,k:x.k,m:x.m,c:cs.slice(0,40),p:cs,lm:1})}});
+  CIFS.forEach((c,ci)=>SONGS.push({t:c.t,a:c.a,k:c.k,m:c.m,c:c.c,p:c.b.flatMap(x=>x[0]==='c'?x[1]:x[0]==='l'?x[2].map(q=>q[1]):[]).slice(0,80),ci,lm:PDFS.some(y=>same(c,y))?1:0}));
+  PDFS.forEach(x=>{if(!CIFS.some(c=>same(c,x))){const sq=x.lines.flatMap(l=>l.ch&&l.ch.length?l.ch:(l.cs||[]).slice(0,1)).filter(Boolean),cs=[...new Set(sq)];SONGS.push({t:x.t,a:x.a,k:x.k,m:x.m,c:cs.slice(0,40),p:sq.slice(0,80),lm:1})}});
   SONGS.sort((a,b)=>norm(a.t).localeCompare(norm(b.t)));
   const fv=$('fk').value,keys=new Map;SONGS.forEach(s=>keys.set(s.k+'|'+s.m,(keys.get(s.k+'|'+s.m)||0)+1));
   $('fk').length=1;[...keys].sort((a,b)=>b[1]-a[1]).forEach(([k,c])=>{const[a,m]=k.split('|').map(Number);$('fk').add(new Option(keyName(a,m)+' · '+keyPT(a,m)+' ('+c+')',k))});if(keys.has(fv))$('fk').value=fv;
