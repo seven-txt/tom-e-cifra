@@ -141,12 +141,15 @@ function fftMag(x){const N=x.length;let c=fftCache[N];
   const{re,im,w,rev,cs,sn}=c;for(let i=0;i<N;i++){re[rev[i]]=x[i]*w[i];im[rev[i]]=0}
   for(let s=2;s<=N;s<<=1){const h=s>>1,st=N/s;for(let i=0;i<N;i+=s)for(let j=0;j<h;j++){const k=j*st,tr=re[i+j+h]*cs[k]-im[i+j+h]*sn[k],ti=re[i+j+h]*sn[k]+im[i+j+h]*cs[k];re[i+j+h]=re[i+j]-tr;im[i+j+h]=im[i+j]-ti;re[i+j]+=tr;im[i+j]+=ti}}
   const m=new Float32Array(N/2);for(let i=0;i<N/2;i++)m[i]=Math.hypot(re[i],im[i]);return m}
-function features(frame,sr){const mag=fftMag(frame),bin=sr/frame.length;let mx=0;for(let i=1;i<mag.length;i++)if(mag[i]>mx)mx=mag[i];
-  const ch=new Float32Array(12),ba=new Float32Array(12);if(mx<1e-4)return{ch,ba,e:0};const th=mx*.02;
+function features(frame,sr,vm){const mag=fftMag(frame),bin=sr/frame.length;let mx=0;for(let i=1;i<mag.length;i++)if(mag[i]>mx)mx=mag[i];
+  const ch=new Float32Array(12),cc=new Float32Array(12),ba=new Float32Array(12);if(mx<1e-4)return{ch,cc,ba,e:0};const th=mx*.02,f0=vm!=null?440*2**((vm-69)/12):0;
   for(let i=2;i<mag.length-1;i++){const f=i*bin;if(f<40)continue;if(f>2200)break;const v=mag[i];
     if(v>th&&v>mag[i-1]&&v>=mag[i+1]){const a=mag[i-1],c2=mag[i+1],p=.5*(a-c2)/(a-2*v+c2||1e-9),fr=(i+p)*bin;
-      const pc=md(Math.round(69+12*Math.log2(fr/440))),w=Math.sqrt(v);if(fr>80)ch[pc]+=w*(fr<120?.5:1);if(fr<260)ba[pc]+=w*(260-fr)/220}}
-  return{ch,ba,e:mx}}
+      const pc=md(Math.round(69+12*Math.log2(fr/440))),w=Math.sqrt(v);
+      // cc = acordes sem a voz: ignora os harmônicos da nota cantada
+      let voz=false;if(f0){const h=Math.round(fr/f0);voz=h>=1&&h<=10&&Math.abs(fr-h*f0)<f0*.03*Math.max(1,h/3)}
+      if(fr>80){ch[pc]+=w*(fr<120?.5:1);cc[pc]+=w*(fr<120?.5:1)*(voz?VA:1)}if(fr<260)ba[pc]+=w*(260-fr)/220}}
+  return{ch,cc,ba,e:mx}}
 const QUAL=[['',[0,4,7]],['m',[0,3,7]],['7',[0,4,7,10]],['m7',[0,3,7,10]],['7M',[0,4,7,11]],['sus4',[0,5,7]],['°',[0,3,6]]];
 const TEMPL=[];for(let r=0;r<12;r++)QUAL.forEach(([q,iv],qi)=>{const t=new Float32Array(12);iv.forEach((i,j)=>t[(r+i)%12]=j==0?1.2:j==3?.7:1);let n=0;t.forEach(v=>n+=v*v);n=Math.sqrt(n);TEMPL.push({r,q,qi,t:t.map(v=>v/n)})});
 const triad=q=>q==='m7'?'m':(q==='7'||q==='7M'||q==='sus4')?'':q;
@@ -156,7 +159,9 @@ function chordScores(ch,ba,key){let n=0;ch.forEach(v=>n+=v*v);n=Math.sqrt(n)||1;
 const MAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],MIN=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
 function corr(a,b){const ma=a.reduce((x,y)=>x+y)/12,mb=b.reduce((x,y)=>x+y)/12;let n=0,da=0,db=0;for(let i=0;i<12;i++){n+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)**2;db+=(b[i]-mb)**2}return n/Math.sqrt(da*db+1e-12)}
 function inKey(r,q,k,m){const d=md(r-k),M=MODE[m],j=M.iv.indexOf(d),t=triad(q);return j>=0&&M.q[j]===t||(m===1&&d===7&&t==='')}
-function findKey(prof,segs){const r=[];for(let k=0;k<12;k++)for(const m of[0,1]){const P=m?MIN:MAJ;r.push({k,m,s:corr(prof,P.map((_,i)=>P[md(i-k)]))})}
+function findKey(prof,segs,vh,vend){const r=[];const vt=vh?vh.reduce((a,b)=>a+b,0):0,et=vend?vend.reduce((a,b)=>a+b,0):0;
+  for(let k=0;k<12;k++)for(const m of[0,1]){const P=m?MIN:MAJ,rot=P.map((_,i)=>P[md(i-k)]);let s=corr(prof,rot);
+    if(vt>3)s+=VW*corr(vh,rot);if(et>1)s+=EW*(vend[k]-Math.max(vend[md(k+(m?3:9))],0)*.5)/et;r.push({k,m,s})}
   if(segs.length){const tot=segs.reduce((a,g)=>a+(g.e-g.b),0)||1;
     // fit = tempo em acordes do tom; ton = quantas vezes a música "volta" para o acorde da tônica (conta mudanças, não duração) e resoluções V->I
     const ch=[];segs.forEach(g=>{if(!ch.length||ch.at(-1).r!==g.r||ch.at(-1).q!==g.q)ch.push(g)});
@@ -176,35 +181,40 @@ function melody(fr,sr){const mag=fftMag(fr),bin=sr/fr.length;let mx=0,e=0;for(le
   for(let m=55;m<=88;m++){const f=440*2**((m-69)/12);let s=0,f1=0,hm=0;for(let h=1;h<=6;h++){const k=Math.round(f*h/bin);if(k+1>=mag.length)break;const v=Math.max(mag[k],mag[k-1],mag[k+1]);if(h==1)f1=v;if(v>hm)hm=v;s+=v*.8**(h-1)}
     if(f1<.25*hm)s=0;S.push(s);if(s>best){best=s;bm=m}}
   const mean=S.reduce((a,b)=>a+b,0)/S.length;return best>MELK*mean?bm:null}
-let MW=6,MELK=2.2,FW=1.2,TW=.3,RW=.3;
+let VA=.5,HT=.55,VW=.6,EW=.8,MW=6,MELK=2.2,FW=1.2,TW=.3,RW=.3;
 /* ---------- motor (o mesmo usado nos testes) ---------- */
 function Engine(){
   const E={key:null,locked:false,prof:new Float32Array(12),short:new Float32Array(12),segs:[],frames:0,cand:null,candN:0,conf:0,second:null,
-    sm:new Float32Array(12),sb:new Float32Array(12),c:null,cn:0,last:-1,pc:null,pT:0,noteT:-9,curNote:null,curChord:null,mel:[],outRun:0,mod:null,modT:0,ev:{}};
+    sm:new Float32Array(12),sb:new Float32Array(12),c:null,cn:0,last:-1,pc:null,pT:0,noteT:-9,curNote:null,curChord:null,mel:[],outRun:0,harm:0,mod:null,modT:0,ev:{}};
   E.setKey=(k,m)=>{E.key={k,m};E.mod=null;E.ev.key=1};
-  E.reset=()=>{E.prof=new Float32Array(12);E.short=new Float32Array(12);E.segs=[];E.frames=0;E.cand=null;E.candN=0;E.mel=[];E.curChord=null;E.curNote=null;E.outRun=0;E.mod=null;E.conf=0;if(!E.locked)E.key=null};
+  // voz: quanto tempo cada nota soou e em que nota as frases terminam (nota longa ou seguida de pausa)
+  E.vh=new Float32Array(12);E.vend=new Float32Array(12);
+  E.endNote=(now,pause)=>{if(E.curNote==null)return;const pc=md(E.curNote),d=E.noteT-E.nStart;if(d<.12)return;
+    for(let i=0;i<12;i++){E.vh[i]*=.99;E.vend[i]*=.98}E.vh[pc]+=Math.min(d,1.5);if(d>=.6||pause)E.vend[pc]+=Math.min(1,d);};
+  E.reset=()=>{E.vh=new Float32Array(12);E.vend=new Float32Array(12);E.prof=new Float32Array(12);E.short=new Float32Array(12);E.segs=[];E.frames=0;E.cand=null;E.candN=0;E.mel=[];E.curChord=null;E.curNote=null;E.outRun=0;E.mod=null;E.conf=0;if(!E.locked)E.key=null};
   E.step=(buf,sr,now)=>{const ev=E.ev={};
     // nota (só quando o som é limpo e fica parado ~150 ms)
     const m=E.pitchMode==='yin'?(()=>{const y=yin(buf.subarray(buf.length-2048),sr);return y&&y.ap<.1?Math.round(69+12*Math.log2(y.f/440)):null})():melody(buf.subarray(buf.length-4096),sr);
     if(m!==E.pc){E.pc=m;E.pT=now}
-    if(m!=null&&now-E.pT>=.15){E.noteT=now;if(E.curNote!==m){E.curNote=m;ev.note=1;if(E.mel.at(-1)!==m){E.mel.push(m);if(E.mel.length>24)E.mel.shift();ev.mel=1}}}
-    else if(E.curNote!=null&&now-E.noteT>.5){E.curNote=null;ev.note=1}
+    if(m!=null&&now-E.pT>=.15){if(E.curNote!==m){E.endNote(now,false);E.curNote=m;E.nStart=now-.15;ev.note=1;if(E.mel.at(-1)!==m){E.mel.push(m);if(E.mel.length>24)E.mel.shift();ev.mel=1}}E.noteT=now}
+    else if(E.curNote!=null&&now-E.noteT>.3){E.endNote(now,true);E.curNote=null;ev.note=1}
     if(now-E.last<.12)return ev;E.last=now;
-    const F=features(buf,sr);if(F.e<2e-3){ev.quiet=1;return ev}
-    let tot=0;F.ch.forEach(v=>tot+=v);if(tot<=0)return ev;const bm=Math.max(...F.ba)||1;
-    for(let i=0;i<12;i++){const v=F.ch[i]/tot;E.prof[i]=E.prof[i]*.992+v;E.short[i]=E.short[i]*.96+v;E.sm[i]=E.sm[i]*.7+.3*v;E.sb[i]=E.sb[i]*.7+.3*F.ba[i]/bm}
+    const F=features(buf,sr,m);if(F.e<2e-3){ev.quiet=1;return ev}
+    let tot=0,tc=0;F.ch.forEach(v=>tot+=v);F.cc.forEach(v=>tc+=v);if(tot<=0)return ev;const bm=Math.max(...F.ba)||1,harm=tc>HT*tot;
+    for(let i=0;i<12;i++){const v=F.ch[i]/tot;E.prof[i]=E.prof[i]*.992+v;E.short[i]=E.short[i]*.96+v;E.sm[i]=E.sm[i]*.7+.3*(harm?F.cc[i]/tc:0);E.sb[i]=E.sb[i]*.7+.3*F.ba[i]/bm}
     E.frames++;
     // acorde
     const sc=chordScores(E.sm,E.sb,E.key);let bi=0;sc.forEach((v,i)=>{if(v>sc[bi])bi=i});
     if(bi===E.c)E.cn++;else{E.c=bi;E.cn=1}
     const L=E.segs.at(-1);if(L)L.e=now;
-    if(E.cn===4&&sc[bi]>.75){const T=TEMPL[bi];
+    E.harm=E.harm*.9+(harm?.1:0);
+    if(E.cn===4&&sc[bi]>.75&&E.harm>.5){const T=TEMPL[bi];
       if(!L||L.r!==T.r||L.q!==T.q){E.segs.push({r:T.r,q:T.q,b:now,e:now+.3});if(E.segs.length>60)E.segs.shift();E.curChord={r:T.r,q:T.q};ev.chord=1;
         }}
     if(E.frames<40){ev.wait=Math.ceil((40-E.frames)*.12);return ev}
     // tom: perfil longo + acordes dos últimos 30 s
     const recent=E.segs.filter(g=>g.b>now-30&&g.e-g.b>=.4);
-    const R=findKey(E.prof,recent),top=R[0];
+    const R=findKey(E.prof,recent,E.vh,E.vend),top=R[0];
     // mudança de tom: nos últimos ~8 s, muitos acordes fora do tom e um outro tom que explica quase todos
     if(E.key&&!E.mod&&now-E.modT>.5){E.modT=now;const W=E.segs.filter(g=>g.e>now-MW&&g.e-g.b>=.4);let tt=0,out=0;W.forEach(g=>{const d=Math.min(g.e,now)-Math.max(g.b,now-MW);tt+=d;if(!inKey(g.r,g.q,E.key.k,E.key.m))out+=d});
       if(tt>=MW/2&&out/tt>.3){const S=findKey(E.short,W)[0];let fit=0;W.forEach(g=>{if(inKey(g.r,g.q,S.k,S.m))fit+=Math.min(g.e,now)-Math.max(g.b,now-MW)});
@@ -214,7 +224,7 @@ function Engine(){
     if(!E.locked){
       if(!E.key){E.setKey(top.k,top.m);E.k0=now}
       else if(!E.mod&&(E.key.k!==top.k||E.key.m!==top.m)){const cur=R.find(x=>x.k===E.key.k&&x.m===E.key.m),rel=md(top.k-E.key.k)===(E.key.m?3:9)&&top.m!==E.key.m;
-        if(E.candN>=(rel?40:25)&&top.s-cur.s>(rel?.06:.04))E.setKey(top.k,top.m)}}
+        const early=now-E.k0<20;if(E.candN>=(early?10:rel?40:25)&&top.s-cur.s>(early?.02:rel?.06:.04))E.setKey(top.k,top.m)}}
     if(E.key){const ex=R.slice(0,4).map(x=>Math.exp((x.s-top.s)*8)),sum=ex.reduce((a,b)=>a+b),ki=R.slice(0,4).findIndex(x=>x.k===E.key.k&&x.m===E.key.m),p=ki<0?20:100*ex[ki]/sum;
       E.conf=E.conf?E.conf*.9+.1*p:p;E.second=R.find(x=>x.k!==E.key.k||x.m!==E.key.m)}
     return ev};
@@ -310,7 +320,7 @@ $('capo').onchange=()=>{capo=+$('capo').value;renderAll()};
 $('sc0').onclick=()=>{pent=false;$('sc0').classList.add('on');$('sc1').classList.remove('on');renderScale()};
 $('sc1').onclick=()=>{pent=true;$('sc1').classList.add('on');$('sc0').classList.remove('on');renderScale()};
 kp();renderScale();
-window.__tv={setW:(a,b,c)=>{FW=a;TW=b;RW=c},setMelK:v=>MELK=v,Engine,cName,inKey,triad,QUAL,MODE,useEngine:e=>{E=e;renderAll()}};
+window.__tv={setH:(a,b)=>{VA=a;HT=b},setV:(a,b)=>{VW=a;EW=b},setW:(a,b,c)=>{FW=a;TW=b;RW=c},setMelK:v=>MELK=v,Engine,cName,inKey,triad,QUAL,MODE,useEngine:e=>{E=e;renderAll()}};
 }
 </script>
 </body>
