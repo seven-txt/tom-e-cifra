@@ -51,6 +51,19 @@ svg{width:100%;height:auto;display:block;margin-top:6px}
 .tg{display:flex;gap:6px;margin:8px 0 0;align-items:center}
 .tg>button{flex:1}
 .tip{font-size:14px;color:var(--mu);margin-top:6px}
+#qm input{width:100%;font:inherit;color:var(--tx);background:#222836;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px}
+#heard{font-style:italic;color:var(--mu);margin-top:6px;min-height:1.2em}
+.res{display:block;width:100%;text-align:left;margin-top:6px}
+.res small{color:var(--mu)}
+#sv h3{margin:0 0 2px;font-size:21px}
+.sheet .lc{font-size:18px;line-height:3.1;margin:0}
+.sheet .cw{display:inline-block;position:relative;line-height:1.3}
+.sheet .cw b{position:absolute;left:0;bottom:100%;font-size:17px;color:var(--bl);white-space:nowrap;font-weight:800}
+.sheet .cw b sup{color:var(--ac);font-size:12px;margin-left:2px}
+.sheet .cl{color:var(--bl);font-weight:800;font-size:18px;margin:6px 0}
+.sheet .cl sup{color:var(--ac);font-size:12px;margin-left:2px}
+.sheet h4{margin:14px 0 2px;color:var(--ac);font-size:15px;text-transform:uppercase}
+.sheet .ly2{font-size:18px}
 footer{color:var(--mu);font-size:12px;text-align:center;margin-top:16px}
 </style>
 </head>
@@ -83,6 +96,23 @@ footer{color:var(--mu);font-size:12px;text-align:center;margin-top:16px}
 <div class="card">
   <h2>Sequência da música</h2>
   <div id="cyc" class="sub">—</div>
+</div>
+
+<div class="card" id="qm">
+  <h2>Qual é a música?</h2>
+  <button id="sing" style="width:100%;font-weight:800;font-size:18px;background:var(--bl);color:#04121f;border:0">🗣️ Reconhecer pela letra cantada</button>
+  <input id="qq" type="search" placeholder="…ou digite um pedaço da letra ou o nome">
+  <div id="heard"></div>
+  <div id="qres"></div>
+</div>
+
+<div class="card" id="sv" hidden>
+  <h3 id="svt"></h3>
+  <div class="sub" id="svk"></div>
+  <div class="tg"><button id="svApp">No tom da banda</button><button id="svOrig">Tom da cifra</button></div>
+  <div class="tg"><button id="svDn">− ½ tom</button><button id="svUp">+ ½ tom</button><button id="svX">✕ Fechar</button></div>
+  <div class="tip">O número laranja ao lado de cada acorde é o grau (I, IV, V, vi…). O grau não muda quando troca o tom.</div>
+  <div class="sheet" id="svb" style="margin-top:8px"></div>
 </div>
 
 <div class="card">
@@ -231,7 +261,7 @@ function Engine(){
   return E}
 
 /* ---------- tela ---------- */
-const E0=Engine();let E=E0,pent=false,live=null,pickM=0,capo=0;
+const T0=performance.now(),E0=Engine();let E=E0,pent=false,live=null,pickM=0,capo=0;
 const msg=t=>$('msg').textContent=t;
 const keyFl=()=>E.key?flatKey(E.key.k,E.key.m):false;
 function keyTxt(k,m){return pt(k,flatKey(k,m))+(m?' menor':' maior')}
@@ -255,7 +285,7 @@ function renderConf(){if(!E.key)return;const p=Math.round(E.conf);$('confb').sty
   let t=`Certeza ~${p}%.`;if(s){const rel=s.m!==E.key.m&&md(s.k-E.key.k)===(E.key.m?3:9);t+=rel?` Pode ser ${keyTxt(s.k,s.m)}: é o relativo, usa os MESMOS acordes.`:` Segunda opção: ${keyTxt(s.k,s.m)}.`}
   $('key2').textContent=t}
 function renderMod(){const b=$('mod');if(!E.mod){b.className='';return}const{k,m,from}=E.mod,d=md(k-from.k),up=d<=6?d:d-12;
-  const tx=up===0?'':up>0?` (subiu ${up%2?up+' semitom'+(up>1?'s':''):up/2+' tom'+(up>2?'s':'')})`:` (desceu ${-up%2?-up+' semitom'+(up<-1?'s':''):-up/2+' tom'+(up<-2?'s':'')})`;
+  const tx=up===0?'':up>0?` (subiu ${up%2?up+(up>1?' semitons':' semitom'):up/2+' tom'+(up>2?'s':'')})`:` (desceu ${-up%2?-up+(up<-1?' semitons':' semitom'):-up/2+' tom'+(up<-2?'s':'')})`;
   b.innerHTML=E.locked?`Parece que mudou para <b>${keyTxt(k,m)}</b>${tx}. <button id="modok">Usar ${keyTxt(k,m)}</button>`:`⚠️ Mudou de tom: <b>${keyTxt(k,m)}</b>${tx}`;b.className='show';
   const o=$('modok');if(o)o.onclick=()=>{E.setKey(k,m);renderAll()}}
 function renderScale(){
@@ -277,7 +307,7 @@ function showNote(){const fl=keyFl();$('note').textContent=E.curNote==null?'—'
   if(E.curNote!=null&&E.key){const i=MODE[E.key.m].iv.indexOf(md(E.curNote-E.key.k));d=i<0?'fora da escala':'grau '+(i+1)+' da escala'}$('ndeg').textContent=d}
 function showMel(){const fl=keyFl();$('notes').textContent=E.mel.length?E.mel.map(m=>pt(m,fl).toLowerCase()).join(' '):'—';$('notes').classList.toggle('sub',!E.mel.length)}
 function showChord(){const c=E.curChord;$('chord').innerHTML=c?cName(c.r,c.q,E.key)+(capo?`<div style="font-size:15px;color:var(--mu)">forma ${shape(c.r,c.q)}</div>`:''):'—';$('cdeg').textContent=c&&E.key?degreeOf(c.r,c.q):''}
-function renderAll(){renderKey();renderConf();renderMod();showChord();showNote();showMel();renderCycle();renderScale()}
+function renderAll(){if(typeof renderSong==='function'&&cur&&svShift==='app')renderSong();renderKey();renderConf();renderMod();showChord();showNote();showMel();renderCycle();renderScale()}
 
 /* ---------- microfone ---------- */
 async function start(){
@@ -286,7 +316,7 @@ async function start(){
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
   catch(e){msg('Não consegui abrir o microfone. Toque no cadeado ao lado do endereço, permita o Microfone e tente de novo. (Dentro do app do Claude o microfone é bloqueado: abra o link no Chrome.)');return}
   const ac=new AudioContext();await ac.resume();const src=ac.createMediaStreamSource(stream),an=ac.createAnalyser();an.fftSize=8192;src.connect(an);
-  live={ac,stream,an,buf:new Float32Array(an.fftSize),t0:performance.now(),ui:0};
+  live={ac,stream,an,buf:new Float32Array(an.fftSize),t0:T0,ui:0};
   $('mic').classList.add('on');$('mic').textContent='⏹ Parar';msg('Ouvindo…');
   try{if(navigator.wakeLock)live.wl=await navigator.wakeLock.request('screen')}catch(e){}
   const sr=ac.sampleRate;
@@ -319,6 +349,78 @@ for(let i=1;i<=7;i++)$('capo').insertAdjacentHTML('beforeend',`<option value="${
 $('capo').onchange=()=>{capo=+$('capo').value;renderAll()};
 $('sc0').onclick=()=>{pent=false;$('sc0').classList.add('on');$('sc1').classList.remove('on');renderScale()};
 $('sc1').onclick=()=>{pent=true;$('sc1').classList.add('on');$('sc0').classList.remove('on');renderScale()};
+
+/* ---------- qual é a música? (cifras carregadas no app completo, neste mesmo navegador) ---------- */
+const norm=x=>(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const words=x=>norm(x).replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w.length>2&&!STOP.has(w));
+const STOP=new Set('que com para nao uma meu seu sua minha teu tua dos das nos nas pra pro por mais como ele ela eles voce vou vai sou tem ter foi esta isso esse essa aqui ali the and'.split(' '));
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let LIB=null,DF=null,cur=null,svShift=0;
+function idbGet(k){return new Promise(ok=>{try{const r=indexedDB.open('galomago',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+  r.onsuccess=()=>{try{const q=r.result.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)}catch(e){ok(null)}};r.onerror=()=>ok(null)}catch(e){ok(null)}})}
+async function loadLib(){if(LIB)return LIB;LIB=[];const seen=new Set;
+  const add=(o)=>{const id=norm(o.t).replace(/[^a-z0-9]/g,'')+'|'+norm(o.a||'').replace(/[^a-z0-9]/g,'');if(seen.has(id))return;seen.add(id);o.ws=new Set(words(o.t+' '+(o.a||'')+' '+o.txt));o.txtn=' '+words(o.txt).join(' ')+' ';o.tn=words(o.t);LIB.push(o)};
+  const C=(await idbGet('cifs'))||[];C.forEach(c=>{const ly=(c.b||[]).filter(x=>x[0]==='l'||x[0]==='r').map(x=>x[0]==='l'?x[1]:x[2]).join('\n');add({t:c.t,a:c.a,k:c.k,m:c.m,b:c.b,txt:ly})});
+  let P=[];try{P=JSON.parse(localStorage.getItem('tc-pdfsongs')||'[]')}catch(e){}
+  P.forEach(x=>{const b=[];let sec='';(x.lines||[]).forEach(l=>{if(l.sec&&l.sec!==sec){b.push(['s',l.sec]);sec=l.sec}const ch=l.ch&&l.ch.length?l.ch:[...new Set(l.cs||[])].filter(Boolean);b.push(['r',ch,l.ly||''])});
+    add({t:x.t,a:x.a,k:x.k,m:x.m,b,txt:(x.lines||[]).map(l=>l.ly||'').join('\n')})});
+  DF=new Map;LIB.forEach(o=>o.ws.forEach(w=>DF.set(w,(DF.get(w)||0)+1)));return LIB}
+function search(q){const W=[...new Set(words(q))];if(!W.length||!LIB.length)return[];const N=LIB.length,ws=words(q);
+  return LIB.map(o=>{let sc=0;W.forEach(w=>{if(o.ws.has(w))sc+=Math.log(1+N/(DF.get(w)||1))});
+    for(let i=0;i+1<ws.length;i++)if(o.txtn.includes(' '+ws[i]+' '+ws[i+1]+' '))sc+=2.5;
+    if(o.tn.length&&o.tn.every(w=>W.includes(w)))sc+=6;return{o,sc}}).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,4)}
+async function showResults(q,auto){await loadLib();const box=$('qres');
+  if(!LIB.length){box.innerHTML='<div class="tip">Não achei cifras salvas neste navegador. Abra o <a href="index.html" style="color:var(--bl)">app completo</a> neste mesmo link, vá em Cifras e carregue seus PDFs. Depois volte aqui.</div>';return null}
+  const R=search(q);if(!R.length){box.innerHTML=q.trim()?'<div class="tip">Nenhuma música bateu ainda. Continue cantando ou digite outro pedaço.</div>':'';return null}
+  box.innerHTML=R.map((x,i)=>`<button class="res" data-i="${LIB.indexOf(x.o)}">${i?'':'⭐ '}<b>${esc(x.o.t)}</b> <small>${esc(x.o.a||'')} · tom ${keyTxt(x.o.k,x.o.m)}</small></button>`).join('');
+  if(auto&&(R.length===1&&R[0].sc>=6||R.length>1&&R[0].sc>=6&&R[0].sc>=1.8*R[1].sc))return R[0].o;return null}
+$('qres').onclick=e=>{const b=e.target.closest('.res');if(b)openSong(LIB[+b.dataset.i])};
+let qT=0;$('qq').oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>showResults($('qq').value),250)};
+// acordes da cifra: transpor e mostrar o grau
+const CRE=/^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/,PCI={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const pcOf=(l,a)=>md(PCI[l]+(a==='#'?1:a==='b'?-1:0));
+const DEGM=['I','bII','II','bIII','III','IV','#IV','V','bVI','VI','bVII','VII'],DEGm=['I','bII','II','III','#III','IV','bV','V','VI','#VI','VII','#VII'];
+function chordInfo(c,sk,sm,sh,fl){const x=CRE.exec(c);if(!x)return{n:c,d:''};const r=pcOf(x[1],x[2]),suf=x[3],mi=/^m(?!aj|7M)/.test(suf)||/^m7M/.test(suf),dim=/°|dim/.test(suf);
+  let d=(sm?DEGm:DEGM)[md(r-sk)];if(mi||dim)d=d.replace(/[IV]+/,v=>v.toLowerCase());if(dim)d+='°';
+  const n=nm(r+sh,fl)+suf+(x[4]?'/'+nm(pcOf(x[4],x[5])+sh,fl):'');return{n,d}}
+function targetShift(){if(!cur)return 0;let t=cur.k;if(svShift==='app'&&E.key){const k=E.key;t=k.m===cur.m?k.k:cur.m?md(k.k+9):md(k.k+3)}else if(typeof svShift==='number')t=md(cur.k+svShift);
+  let d=md(t-cur.k);if(d>6)d-=12;return d}
+function renderSong(){if(!cur){$('sv').hidden=true;return}$('sv').hidden=false;const sh=targetShift(),tk=md(cur.k+sh),fl=flatKey(tk,cur.m),C=c=>chordInfo(c,cur.k,cur.m,sh,fl);
+  $('svt').textContent=cur.t+(cur.a?' · '+cur.a:'');
+  $('svk').innerHTML=`Tom da cifra: <b>${keyTxt(cur.k,cur.m)}</b> · Mostrando em: <b style="color:var(--ac)">${keyTxt(tk,cur.m)}</b>`+(sh?` (${sh>0?'+':''}${sh} ${Math.abs(sh)>1?'semitons':'semitom'})`:'')+(capo?` · capo ${capo}`:'');
+  $('svApp').classList.toggle('on',svShift==='app');$('svOrig').classList.toggle('on',svShift===0);
+  const ch=c=>{const i=C(c);return`${esc(i.n)}<sup>${esc(i.d)}</sup>`};let h='';
+  for(const x of cur.b||[]){
+    if(x[0]==='s')h+=`<h4>${esc(x[1])}</h4>`;
+    else if(x[0]==='p')h+='<div style="height:8px"></div>';
+    else if(x[0]==='c')h+=`<div class="cl">${x[1].map(ch).join('&nbsp;&nbsp; ')}</div>`;
+    else if(x[0]==='r')h+=`${x[1].length?`<div class="cl">${x[1].map(ch).join('&nbsp;&nbsp; ')}</div>`:''}${x[2]?`<div class="ly2">${esc(x[2])}</div>`:''}`;
+    else if(x[0]==='l'){const ly=x[1],P=(x[2]||[]).slice().sort((a,b)=>a[0]-b[0]);if(!P.length){h+=`<div class="lc">${esc(ly)}</div>`;continue}
+      let o=P[0][0]>0?esc(ly.slice(0,P[0][0])):'';
+      P.forEach(([k,c],n)=>{const e=n+1<P.length?P[n+1][0]:ly.length,seg=ly.slice(k,e),sp=seg.search(/\s/),w=sp<0?seg:seg.slice(0,sp),r=sp<0?'':seg.slice(sp),i=C(c);
+        o+=`<span class="cw" style="min-width:${((i.n.length+i.d.length*.6)*.62+.5).toFixed(2)}em"><b>${ch(c)}</b>${w?esc(w):'&nbsp;'}</span>${esc(r)}`});h+=`<div class="lc">${o}</div>`}}
+  $('svb').innerHTML=h}
+function openSong(o){cur=o;svShift=E.key&&E.conf>=50?'app':0;$('qres').innerHTML='';renderSong();$('sv').scrollIntoView({behavior:'smooth',block:'start'});
+  if(!E.key){E.setKey(o.k,o.m);E.conf=70;renderAll()}}
+$('svApp').onclick=()=>{if(!E.key){msg('O app ainda não achou o tom: toque em Ouvir.');return}svShift='app';renderSong()};
+$('svOrig').onclick=()=>{svShift=0;renderSong()};
+$('svUp').onclick=()=>{svShift=targetShift()+1;renderSong()};$('svDn').onclick=()=>{svShift=targetShift()-1;renderSong()};
+$('svX').onclick=()=>{cur=null;renderSong()};
+// reconhecimento da letra (voz do Google no Chrome; precisa de internet)
+let rec=null;
+$('sing').onclick=async()=>{const SRc=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(rec){rec.stop();return}
+  if(!SRc){$('heard').textContent='Este navegador não reconhece fala. Use o Chrome, ou digite um pedaço da letra.';return}
+  await loadLib();if(!LIB.length){showResults('x');return}
+  const wasLive=!!live;if(live)stop();     // o Android não deixa dois usarem o microfone ao mesmo tempo
+  rec=new SRc();rec.lang='pt-BR';rec.continuous=true;rec.interimResults=true;let txt='',done=false;
+  $('sing').textContent='⏹ Parar (ouvindo a letra…)';$('heard').textContent='Cante ou deixe tocar perto do celular…';
+  const fin=()=>{if(done)return;done=true;try{rec.stop()}catch(e){}};const tm=setTimeout(fin,20000);
+  rec.onresult=async e=>{let all='';for(let i=0;i<e.results.length;i++)all+=e.results[i][0].transcript+' ';txt=all;$('heard').textContent='“'+all.trim()+'”';
+    const hit=await showResults(all,true);if(hit){fin();openSong(hit)}};
+  rec.onerror=e=>{$('heard').textContent=e.error==='not-allowed'?'Permita o microfone para o Chrome.':e.error==='network'?'O reconhecimento da letra precisa de internet.':e.error==='no-speech'?'Não ouvi palavras. Chegue mais perto de quem canta.':'Erro: '+e.error};
+  rec.onend=()=>{clearTimeout(tm);rec=null;$('sing').textContent='🗣️ Reconhecer pela letra cantada';if(wasLive)start()};
+  try{rec.start()}catch(e){rec=null;$('heard').textContent='Não consegui começar. Tente de novo.'}};
 kp();renderScale();
 window.__tv={setH:(a,b)=>{VA=a;HT=b},setV:(a,b)=>{VW=a;EW=b},setW:(a,b,c)=>{FW=a;TW=b;RW=c},setMelK:v=>MELK=v,Engine,cName,inKey,triad,QUAL,MODE,useEngine:e=>{E=e;renderAll()}};
 }
