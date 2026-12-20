@@ -131,8 +131,8 @@ svg.kb{width:100%;height:auto;display:block;background:var(--kb);border-radius:1
 @media(min-width:900px){.tabs{left:50%;right:auto;bottom:16px;transform:translateX(-50%);width:460px;border:1px solid var(--line);border-radius:20px}}
 @media(max-width:420px){.now{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.now>div:first-child{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}button:active{transform:none}}
-.tabs{grid-template-columns:repeat(3,1fr)!important}
-@media(min-width:900px){.tabs{width:380px!important}}
+.tabs{grid-template-columns:repeat(4,1fr)!important}
+@media(min-width:900px){.tabs{width:480px!important}}
 .wide{width:100%}
 label.btn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:12px;background:var(--bass);color:#06140e;font-weight:700;cursor:pointer;min-height:44px}
 label.btn input{position:absolute;opacity:0;width:1px;height:1px}
@@ -228,6 +228,7 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 <main>
 <!-- ============ TOM AO VIVO (aovivo.html dentro do app) ============ -->
 <section id="v-vivo"><iframe id="vivoF" title="Tom ao vivo" allow="microphone; screen-wake-lock; autoplay" style="width:100%;border:0;display:block;min-height:70vh;background:transparent"></iframe></section>
+<section id="v-som" hidden><iframe id="somF" title="Som e equalização" allow="microphone; screen-wake-lock" style="width:100%;border:0;display:block;min-height:70vh;background:transparent"></iframe></section>
 <!-- ============ TOM ============ -->
 <section id="v-ana" hidden>
 <div class="cols">
@@ -339,6 +340,7 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 
 <nav class="tabs" role="tablist">
 <button id="t-vivo" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Tom ao vivo</button>
+<button id="t-som" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20v-6M4 10V4M12 20v-9M12 7V4M20 20v-4M20 12V4M2 14h4M10 7h4M18 16h4"/></svg>Som</button>
 <button id="t-ana" role="tab" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h2M7 7v10M11 4v16M15 8v8M19 10v4"/></svg>Tom</button>
 <button id="t-rep" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Cifras</button>
 <button id="t-mel" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v9M12 5v9M16 5v9"/></svg>Melódica</button>
@@ -914,16 +916,17 @@ function renderSong(){const s=SONGS[songI],tk=(s.k+songShift+12)%12,fl=flatKey(t
 $('list').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openSong(+b.dataset.i)});
 $('q').addEventListener('input',filt);$('fk').addEventListener('change',filt);$('more').addEventListener('click',more);
 /* ---------- abas ---------- */
-const TABS=['vivo','rep','mel','ana'];
-function tab(n){if(n==='vivo')vivoLoad();TABS.forEach(x=>{$('v-'+x).hidden=x!==n;$('t-'+x).setAttribute('aria-selected',x===n)});if(location.hash!=='#'+n)history.replaceState(null,'','#'+n)}
+const TABS=['vivo','rep','mel','som','ana'];
+function tab(n){if(n==='vivo')vivoLoad();if(n==='som')frameLoad('somF','som.html');TABS.forEach(x=>{$('v-'+x).hidden=x!==n;$('t-'+x).setAttribute('aria-selected',x===n)});if(location.hash!=='#'+n)history.replaceState(null,'','#'+n)}
 TABS.forEach(x=>$('t-'+x).addEventListener('click',()=>{tab(x);scrollTo(0,0)}));
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h))tab(h)});
 /* ---------- aba Tom ao vivo: carrega aovivo.html e ajusta a altura ao conteúdo ---------- */
-function vivoLoad(){const f=$('vivoF');if(f.src)return;f.src='aovivo.html';f.onload=()=>{const d=f.contentDocument;if(!d)return;const fit=()=>{f.style.height=d.documentElement.scrollHeight+'px'};fit();
+function vivoLoad(){frameLoad('vivoF','aovivo.html')}
+function frameLoad(id,src){const f=$(id);if(f.src)return;f.src=src;f.onload=()=>{const d=f.contentDocument;if(!d)return;const fit=()=>{f.style.height=d.documentElement.scrollHeight+'px'};fit();
   try{new ResizeObserver(fit).observe(d.body)}catch(e){setInterval(fit,1000)}}}
 /* ---------- início ---------- */
 drawKb($('kb'),[],[],[]);drawKb($('kb4'),[],[],[]);trSel();melInit();
-const h0=location.hash.slice(1);tab(['rep','mel'].includes(h0)?h0:'vivo');
+const h0=location.hash.slice(1);tab(['rep','mel','som'].includes(h0)?h0:'vivo');
 (async()=>{
   try{CIFS=(await IDB.get('cifs'))||[]}catch(e){CIFS=[]}CIFS=dedupe(CIFS);PDFS=dedupe(PDFS);mergeCifs();
   addEventListener('claude:export',e=>e.detail.setRows('#list',filtered.map(i=>({Música:SONGS[i].t,Artista:SONGS[i].a,Tom:keyName(SONGS[i].k,SONGS[i].m),Acordes:SONGS[i].c.join(' ')}))));
