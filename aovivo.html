@@ -74,6 +74,8 @@ svg{width:100%;height:auto;display:block;margin-top:6px}
 #most .mc u{flex:1;height:10px;background:#222836;border-radius:6px;overflow:hidden;text-decoration:none}
 #most .mc u s{display:block;height:100%;background:var(--bl)}
 #most .mc small{color:var(--mu);font-size:14px;width:40px;text-align:right}
+.emb h1,.emb footer{display:none}
+.emb body{padding-bottom:8px}
 footer{color:var(--mu);font-size:12px;text-align:center;margin-top:16px}
 </style>
 </head>
@@ -116,6 +118,7 @@ footer{color:var(--mu);font-size:12px;text-align:center;margin-top:16px}
   <input id="qq" type="search" placeholder="…ou digite um pedaço da letra ou o nome">
   <div id="heard"></div>
   <div id="qres"></div>
+  <div id="guess"></div>
 </div>
 
 <div class="card" id="sv" hidden>
@@ -160,6 +163,7 @@ footer{color:var(--mu);font-size:12px;text-align:center;margin-top:16px}
 <footer>Galo Mago Music · _felipe.nvs &amp; Genius.maxx</footer>
 
 <script>
+if(self!==top)document.documentElement.classList.add("emb");
 {
 const $=id=>document.getElementById(id);
 const SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
@@ -390,7 +394,7 @@ function degVec(o){const v=new Float32Array(24);(o.b||[]).forEach(x=>{const L=x[
   L.forEach(c=>{const y=CRE.exec(c||'');if(!y)return;v[md(pcOf(y[1],y[2])-o.k)+(/^m(?!aj|7M)/.test(y[3])?12:0)]++})});return v}
 function heardVec(){const v=new Float32Array(24);if(!E.key)return null;let t=0;E.segs.forEach(g=>{const d=g.e-g.b;if(d<.4)return;v[md(g.r-E.key.k)+(triad(g.q)==='m'?12:0)]+=d;t+=d});return t>8?v:null}
 const cos=(a,b)=>{let n=0,x=0,y=0;for(let i=0;i<24;i++){n+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i]}return n/Math.sqrt(x*y||1)};
-async function loadLib(){if(LIB)return LIB;LIB=[];const seen=new Set;
+async function loadLib(){if(LIB&&LIB.length)return LIB;LIB=[];const seen=new Set;
   const add=(o)=>{const id=norm(o.t).replace(/[^a-z0-9]/g,'')+'|'+norm(o.a||'').replace(/[^a-z0-9]/g,'');if(seen.has(id))return;seen.add(id);o.ws=new Set(words(o.t+' '+(o.a||'')+' '+o.txt));o.txtn=' '+words(o.txt).join(' ')+' ';o.tn=words(o.t);o.dv=degVec(o);LIB.push(o)};
   const C=(await idbGet('cifs'))||[];C.forEach(c=>{const ly=(c.b||[]).filter(x=>x[0]==='l'||x[0]==='r').map(x=>x[0]==='l'?x[1]:x[2]).join('\n');add({t:c.t,a:c.a,k:c.k,m:c.m,b:c.b,txt:ly})});
   let P=[];try{P=JSON.parse(localStorage.getItem('tc-pdfsongs')||'[]')}catch(e){}
@@ -406,6 +410,11 @@ async function showResults(q,auto){await loadLib();const box=$('qres');
   const R=search(q);if(!R.length){box.innerHTML=q.trim()?'<div class="tip">Nenhuma música bateu ainda. Continue cantando ou digite outro pedaço.</div>':'';return null}
   box.innerHTML=(R.length>1&&R[0].sc<1.5*R[1].sc?'<div class="tip">Ainda em dúvida entre estas. Cante mais um pedaço.</div>':'')+R.slice(0,3).map((x,i)=>`<button class="res" data-i="${LIB.indexOf(x.o)}">${i?'':'⭐ '}<b>${esc(x.o.t)}</b> <small>${esc(x.o.a||'')} · tom ${keyTxt(x.o.k,x.o.m)}</small></button>`).join('');
   if(auto&&(R.length===1&&R[0].sc>=6||R.length>1&&R[0].sc>=6&&R[0].sc>=1.8*R[1].sc))return R[0].o;return null}
+function autoGuess(){if(!LIB||!LIB.length||!E.key)return;const HV=heardVec();if(!HV)return;
+  const R=LIB.map(o=>({o,s:cos(HV,o.dv)+(o.m===E.key.m?.05:0)})).filter(x=>x.s>.6).sort((a,b)=>b.s-a.s).slice(0,3);
+  $('guess').innerHTML=R.length?'<div class="sub" style="margin-top:8px">Pelos acordes que ouvi, pode ser:</div>'+R.map(x=>`<button class="res" data-i="${LIB.indexOf(x.o)}"><b>${esc(x.o.t)}</b> <small>${esc(x.o.a||'')} · ${Math.round(100*Math.min(1,x.s))}% parecida</small></button>`).join(''):''}
+window.__ag=()=>{autoGuess();return {lib:LIB&&LIB.length,hv:heardVec()&&[...heardVec()].map(v=>v.toFixed(1)).join(","),key:E.key,fr:E.frames}};
+$('guess').onclick=e=>{const b=e.target.closest('.res');if(b)openSong(LIB[+b.dataset.i])};
 $('qres').onclick=e=>{const b=e.target.closest('.res');if(b)openSong(LIB[+b.dataset.i])};
 let qT=0;$('qq').oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>showResults($('qq').value),250)};
 // acordes da cifra: transpor e mostrar o grau
@@ -454,7 +463,7 @@ $('sing').onclick=async()=>{const SRc=window.SpeechRecognition||window.webkitSpe
   rec.onerror=e=>{$('heard').textContent=e.error==='not-allowed'?'Permita o microfone para o Chrome.':e.error==='network'?'O reconhecimento da letra precisa de internet.':e.error==='no-speech'?'Não ouvi palavras. Chegue mais perto de quem canta.':'Erro: '+e.error};
   rec.onend=()=>{clearTimeout(tm);rec=null;$('sing').textContent='🗣️ Reconhecer pela letra cantada';if(wasLive)start()};
   try{rec.start()}catch(e){rec=null;$('heard').textContent='Não consegui começar. Tente de novo.'}};
-kp();renderScale();
+kp();renderScale();loadLib();setInterval(()=>{if(live)autoGuess()},4000);
 window.__tv={setH:(a,b)=>{VA=a;HT=b},setV:(a,b)=>{VW=a;EW=b},setW:(a,b,c)=>{FW=a;TW=b;RW=c},setMelK:v=>MELK=v,Engine,cName,inKey,triad,QUAL,MODE,useEngine:e=>{E=e;renderAll()}};
 }
 </script>
