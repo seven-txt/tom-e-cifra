@@ -64,6 +64,16 @@ svg{width:100%;height:auto;display:block;margin-top:6px}
 .sheet .cl sup{color:var(--ac);font-size:12px;margin-left:2px}
 .sheet h4{margin:14px 0 2px;color:var(--ac);font-size:15px;text-transform:uppercase}
 .sheet .ly2{font-size:18px}
+.chk{margin-top:8px}
+.chk button{display:flex;width:100%;justify-content:space-between;align-items:center;margin-top:5px;padding:8px 10px;font-size:16px;text-align:left}
+.chk button.on{background:#2b3346;color:var(--tx);border:2px solid var(--ac);font-weight:400}
+.chk b{font-weight:800}
+.chk span{font-size:14px;color:var(--mu);text-align:right}
+#most .mc{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:20px;font-weight:800}
+#most .mc i{font-style:normal;color:var(--ac);font-size:15px;width:58px}
+#most .mc u{flex:1;height:10px;background:#222836;border-radius:6px;overflow:hidden;text-decoration:none}
+#most .mc u s{display:block;height:100%;background:var(--bl)}
+#most .mc small{color:var(--mu);font-size:14px;width:40px;text-align:right}
 footer{color:var(--mu);font-size:12px;text-align:center;margin-top:16px}
 </style>
 </head>
@@ -79,6 +89,7 @@ footer{color:var(--mu);font-size:12px;text-align:center;margin-top:16px}
   <div class="key" id="key">—</div>
   <div class="conf"><i id="confb"></i></div>
   <div class="sub" id="key2">Toque em Ouvir com o celular perto da banda. O tom aparece em uns 8 segundos.</div>
+  <div id="chk" class="chk"></div>
   <div id="mod"></div>
   <div id="msg"></div>
 </div>
@@ -94,8 +105,9 @@ footer{color:var(--mu);font-size:12px;text-align:center;margin-top:16px}
 </div>
 
 <div class="card">
-  <h2>Sequência da música</h2>
-  <div id="cyc" class="sub">—</div>
+  <h2>Acordes mais tocados</h2>
+  <div id="most" class="sub">—</div>
+  <div id="cyc"></div>
 </div>
 
 <div class="card" id="qm">
@@ -218,10 +230,15 @@ function Engine(){
     sm:new Float32Array(12),sb:new Float32Array(12),c:null,cn:0,last:-1,pc:null,pT:0,noteT:-9,curNote:null,curChord:null,mel:[],outRun:0,harm:0,mod:null,modT:0,ev:{}};
   E.setKey=(k,m)=>{E.key={k,m};E.mod=null;E.ev.key=1};
   // voz: quanto tempo cada nota soou e em que nota as frases terminam (nota longa ou seguida de pausa)
-  E.vh=new Float32Array(12);E.vend=new Float32Array(12);
+  E.vh=new Float32Array(12);E.vend=new Float32Array(12);E.vn=[];
   E.endNote=(now,pause)=>{if(E.curNote==null)return;const pc=md(E.curNote),d=E.noteT-E.nStart;if(d<.12)return;
-    for(let i=0;i<12;i++){E.vh[i]*=.99;E.vend[i]*=.98}E.vh[pc]+=Math.min(d,1.5);if(d>=.6||pause)E.vend[pc]+=Math.min(1,d);};
-  E.reset=()=>{E.vh=new Float32Array(12);E.vend=new Float32Array(12);E.prof=new Float32Array(12);E.short=new Float32Array(12);E.segs=[];E.frames=0;E.cand=null;E.candN=0;E.mel=[];E.curChord=null;E.curNote=null;E.outRun=0;E.mod=null;E.conf=0;if(!E.locked)E.key=null};
+    for(let i=0;i<12;i++){E.vh[i]*=.99;E.vend[i]*=.98}E.vh[pc]+=Math.min(d,1.5);E.vn.push({pc,d:Math.min(d,1.5),t:now});if(E.vn.length>300)E.vn.shift();if(d>=.6||pause)E.vend[pc]+=Math.min(1,d);};
+  // quanto do que foi ouvido (últimos 60 s) cabe no tom k/m
+  E.stats=(k,m,now)=>{let ct=0,ci=0,nt=0,ni=0;const sc=MODE[m].iv.map(i=>md(k+i));
+    E.segs.forEach(g=>{const d=g.e-g.b;if(d<.4||g.e<now-60)return;ct+=d;if(inKey(g.r,g.q,k,m))ci+=d});
+    E.vn.forEach(v=>{if(v.t<now-60)return;nt+=v.d;if(sc.includes(v.pc))ni+=v.d});
+    return{c:ct>2?Math.round(100*ci/ct):null,n:nt>2?Math.round(100*ni/nt):null}};
+  E.reset=()=>{E.vn=[];E.R=null;E.vh=new Float32Array(12);E.vend=new Float32Array(12);E.prof=new Float32Array(12);E.short=new Float32Array(12);E.segs=[];E.frames=0;E.cand=null;E.candN=0;E.mel=[];E.curChord=null;E.curNote=null;E.outRun=0;E.mod=null;E.conf=0;if(!E.locked)E.key=null};
   E.step=(buf,sr,now)=>{const ev=E.ev={};
     // nota (só quando o som é limpo e fica parado ~150 ms)
     const m=E.pitchMode==='yin'?(()=>{const y=yin(buf.subarray(buf.length-2048),sr);return y&&y.ap<.1?Math.round(69+12*Math.log2(y.f/440)):null})():melody(buf.subarray(buf.length-4096),sr);
@@ -244,7 +261,7 @@ function Engine(){
     if(E.frames<40){ev.wait=Math.ceil((40-E.frames)*.12);return ev}
     // tom: perfil longo + acordes dos últimos 30 s
     const recent=E.segs.filter(g=>g.b>now-30&&g.e-g.b>=.4);
-    const R=findKey(E.prof,recent,E.vh,E.vend),top=R[0];
+    const R=findKey(E.prof,recent,E.vh,E.vend),top=R[0];E.R=R.slice(0,6);
     // mudança de tom: nos últimos ~8 s, muitos acordes fora do tom e um outro tom que explica quase todos
     if(E.key&&!E.mod&&now-E.modT>.5){E.modT=now;const W=E.segs.filter(g=>g.e>now-MW&&g.e-g.b>=.4);let tt=0,out=0;W.forEach(g=>{const d=Math.min(g.e,now)-Math.max(g.b,now-MW);tt+=d;if(!inKey(g.r,g.q,E.key.k,E.key.m))out+=d});
       if(tt>=MW/2&&out/tt>.3){const S=findKey(E.short,W)[0];let fit=0;W.forEach(g=>{if(inKey(g.r,g.q,S.k,S.m))fit+=Math.min(g.e,now)-Math.max(g.b,now-MW)});
@@ -301,13 +318,23 @@ function drawKb(pcs,ton){const WH=[0,2,4,5,7,9,11],BL={1:0,3:1,6:3,8:4,10:5},W=4
 // sequência: tira repetidos e mostra o ciclo que se repete
 function cycle(){const S=E.segs.filter(g=>g.e-g.b>=.6).map(g=>g.r*16+QUAL.findIndex(x=>x[0]===triad(g.q)));const L=[];S.forEach(x=>{if(L.at(-1)!==x)L.push(x)});
   for(let n=2;n<=6;n++){if(L.length<2*n)break;const a=L.slice(-n),b=L.slice(-2*n,-n);if(a.every((x,i)=>x===b[i]))return{c:a,rep:1}}return{c:L.slice(-6),rep:0}}
-function renderCycle(){const{c,rep}=cycle();if(!c.length){$('cyc').innerHTML='—';$('cyc').classList.add('sub');return}$('cyc').classList.remove('sub');
+function renderMost(){const now=E.segs.length?E.segs.at(-1).e:0,T=new Map;let tot=0;
+  E.segs.forEach(g=>{const d=g.e-g.b;if(d<.4||g.e<now-90)return;const id=g.r*16+QUAL.findIndex(x=>x[0]===triad(g.q));T.set(id,(T.get(id)||0)+d);tot+=d});
+  const L=[...T].sort((a,b)=>b[1]-a[1]).slice(0,6);if(!L.length||tot<3){$('most').innerHTML='—';$('most').classList.add('sub');return}$('most').classList.remove('sub');
+  $('most').innerHTML=L.map(([id,d])=>{const r=id>>4,q=QUAL[id&15][0],p=Math.round(100*d/tot),dg=E.key?degreeOf(r,q):'';
+    return`<div class="mc"><span style="width:62px">${cName(r,q,E.key)}</span><i>${dg==='fora do tom'?'fora':dg}</i><u><s style="width:${p}%"></s></u><small>${p}%</small></div>`}).join('')}
+function renderCheck(){const box=$('chk');if(!E.key||!E.R){box.innerHTML='';return}const now=E.segs.length?E.segs.at(-1).e:0;
+  const C=[E.key,...E.R.filter(x=>x.k!==E.key.k||x.m!==E.key.m)].slice(0,3);
+  box.innerHTML='<div class="sub">Conferir: quanto do que ouvi cabe em cada tom</div>'+C.map((c,i)=>{const st=E.stats(c.k,c.m,now),f=v=>v==null?'—':v+'%';
+    return`<button data-k="${c.k}" data-m="${c.m}" class="${i?'':'on'}"><b>${keyTxt(c.k,c.m)}${i&&c.m!==E.key.m&&md(c.k-E.key.k)===(E.key.m?3:9)?' <small style="color:var(--mu);font-weight:400">(relativo)</small>':''}</b><span>acordes ${f(st.c)} · notas ${f(st.n)}</span></button>`}).join('')}
+$('chk').onclick=e=>{const b=e.target.closest('button');if(!b)return;setLock(true);E.setKey(+b.dataset.k,+b.dataset.m);E.conf=100;renderAll();msg('Tom escolhido por você e travado.')};
+function renderCycle(){renderMost();const{c,rep}=cycle();if(!c.length){$('cyc').innerHTML='';return}if(!rep){$('cyc').innerHTML='';return}
   $('cyc').innerHTML=c.map(x=>{const r=x>>4,q=QUAL[x&15][0];return cName(r,q,E.key)+(capo?`<small style="color:var(--mu)">(${shape(r,q)})</small>`:'')}).join(' – ')+(rep?'<span class="r">↻ repete (graus: '+c.map(x=>degreeOf(x>>4,QUAL[x&15][0])).join(' – ')+')</span>':'')}
 function showNote(){const fl=keyFl();$('note').textContent=E.curNote==null?'—':pt(E.curNote,fl);let d='';
   if(E.curNote!=null&&E.key){const i=MODE[E.key.m].iv.indexOf(md(E.curNote-E.key.k));d=i<0?'fora da escala':'grau '+(i+1)+' da escala'}$('ndeg').textContent=d}
 function showMel(){const fl=keyFl();$('notes').textContent=E.mel.length?E.mel.map(m=>pt(m,fl).toLowerCase()).join(' '):'—';$('notes').classList.toggle('sub',!E.mel.length)}
 function showChord(){const c=E.curChord;$('chord').innerHTML=c?cName(c.r,c.q,E.key)+(capo?`<div style="font-size:15px;color:var(--mu)">forma ${shape(c.r,c.q)}</div>`:''):'—';$('cdeg').textContent=c&&E.key?degreeOf(c.r,c.q):''}
-function renderAll(){if(typeof renderSong==='function'&&cur&&svShift==='app')renderSong();renderKey();renderConf();renderMod();showChord();showNote();showMel();renderCycle();renderScale()}
+function renderAll(){renderCheck();if(typeof renderSong==='function'&&cur&&svShift==='app')renderSong();renderKey();renderConf();renderMod();showChord();showNote();showMel();renderCycle();renderScale()}
 
 /* ---------- microfone ---------- */
 async function start(){
@@ -328,7 +355,7 @@ async function start(){
     if(ev.key||ev.mod){renderAll()}
     if(ev.quiet&&E.frames<25)msg('O som está baixo: chegue o celular mais perto.');
     else if(ev.wait)msg('Ouvindo… mais uns '+ev.wait+' s para achar o tom.');
-    else if(E.key&&E.frames%8===0){renderConf();msg(E.locked?'':E.conf>=60?'Se tiver certeza, toque em Travar.':'Ainda em dúvida… continue ouvindo.')}
+    else if(E.key&&E.frames%8===0){renderConf();if(E.frames%24===0){renderCheck();renderMost()}msg(E.locked?'':E.conf>=60?'Se tiver certeza, toque em Travar.':'Ainda em dúvida… continue ouvindo.')}
   };loop();
 }
 function stop(){if(!live)return;live.stream.getTracks().forEach(t=>t.stop());live.ac.close();try{live.wl&&live.wl.release()}catch(e){}live=null;$('mic').classList.remove('on');$('mic').textContent='🎤 Ouvir';msg('Parado.')}
@@ -358,21 +385,26 @@ const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let LIB=null,DF=null,cur=null,svShift=0;
 function idbGet(k){return new Promise(ok=>{try{const r=indexedDB.open('galomago',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');
   r.onsuccess=()=>{try{const q=r.result.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)}catch(e){ok(null)}};r.onerror=()=>ok(null)}catch(e){ok(null)}})}
+// graus da música (24 = 12 graus x maior/menor), para comparar com os acordes que o app ouviu
+function degVec(o){const v=new Float32Array(24);(o.b||[]).forEach(x=>{const L=x[0]==='c'||x[0]==='r'?x[1]:x[0]==='l'?(x[2]||[]).map(q=>q[1]):[];
+  L.forEach(c=>{const y=CRE.exec(c||'');if(!y)return;v[md(pcOf(y[1],y[2])-o.k)+(/^m(?!aj|7M)/.test(y[3])?12:0)]++})});return v}
+function heardVec(){const v=new Float32Array(24);if(!E.key)return null;let t=0;E.segs.forEach(g=>{const d=g.e-g.b;if(d<.4)return;v[md(g.r-E.key.k)+(triad(g.q)==='m'?12:0)]+=d;t+=d});return t>8?v:null}
+const cos=(a,b)=>{let n=0,x=0,y=0;for(let i=0;i<24;i++){n+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i]}return n/Math.sqrt(x*y||1)};
 async function loadLib(){if(LIB)return LIB;LIB=[];const seen=new Set;
-  const add=(o)=>{const id=norm(o.t).replace(/[^a-z0-9]/g,'')+'|'+norm(o.a||'').replace(/[^a-z0-9]/g,'');if(seen.has(id))return;seen.add(id);o.ws=new Set(words(o.t+' '+(o.a||'')+' '+o.txt));o.txtn=' '+words(o.txt).join(' ')+' ';o.tn=words(o.t);LIB.push(o)};
+  const add=(o)=>{const id=norm(o.t).replace(/[^a-z0-9]/g,'')+'|'+norm(o.a||'').replace(/[^a-z0-9]/g,'');if(seen.has(id))return;seen.add(id);o.ws=new Set(words(o.t+' '+(o.a||'')+' '+o.txt));o.txtn=' '+words(o.txt).join(' ')+' ';o.tn=words(o.t);o.dv=degVec(o);LIB.push(o)};
   const C=(await idbGet('cifs'))||[];C.forEach(c=>{const ly=(c.b||[]).filter(x=>x[0]==='l'||x[0]==='r').map(x=>x[0]==='l'?x[1]:x[2]).join('\n');add({t:c.t,a:c.a,k:c.k,m:c.m,b:c.b,txt:ly})});
   let P=[];try{P=JSON.parse(localStorage.getItem('tc-pdfsongs')||'[]')}catch(e){}
   P.forEach(x=>{const b=[];let sec='';(x.lines||[]).forEach(l=>{if(l.sec&&l.sec!==sec){b.push(['s',l.sec]);sec=l.sec}const ch=l.ch&&l.ch.length?l.ch:[...new Set(l.cs||[])].filter(Boolean);b.push(['r',ch,l.ly||''])});
     add({t:x.t,a:x.a,k:x.k,m:x.m,b,txt:(x.lines||[]).map(l=>l.ly||'').join('\n')})});
   DF=new Map;LIB.forEach(o=>o.ws.forEach(w=>DF.set(w,(DF.get(w)||0)+1)));return LIB}
-function search(q){const W=[...new Set(words(q))];if(!W.length||!LIB.length)return[];const N=LIB.length,ws=words(q);
+let HV=null;function search(q){HV=heardVec();const W=[...new Set(words(q))];if(!W.length||!LIB.length)return[];const N=LIB.length,ws=words(q);
   return LIB.map(o=>{let sc=0;W.forEach(w=>{if(o.ws.has(w))sc+=Math.log(1+N/(DF.get(w)||1))});
     for(let i=0;i+1<ws.length;i++)if(o.txtn.includes(' '+ws[i]+' '+ws[i+1]+' '))sc+=2.5;
-    if(o.tn.length&&o.tn.every(w=>W.includes(w)))sc+=6;return{o,sc}}).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,4)}
+    if(o.tn.length&&o.tn.every(w=>W.includes(w)))sc+=6;if(sc>0&&HV&&E.key){sc+=4*cos(HV,o.dv);if(o.m===E.key.m)sc+=1}return{o,sc}}).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,4)}
 async function showResults(q,auto){await loadLib();const box=$('qres');
   if(!LIB.length){box.innerHTML='<div class="tip">Não achei cifras salvas neste navegador. Abra o <a href="index.html" style="color:var(--bl)">app completo</a> neste mesmo link, vá em Cifras e carregue seus PDFs. Depois volte aqui.</div>';return null}
   const R=search(q);if(!R.length){box.innerHTML=q.trim()?'<div class="tip">Nenhuma música bateu ainda. Continue cantando ou digite outro pedaço.</div>':'';return null}
-  box.innerHTML=R.map((x,i)=>`<button class="res" data-i="${LIB.indexOf(x.o)}">${i?'':'⭐ '}<b>${esc(x.o.t)}</b> <small>${esc(x.o.a||'')} · tom ${keyTxt(x.o.k,x.o.m)}</small></button>`).join('');
+  box.innerHTML=(R.length>1&&R[0].sc<1.5*R[1].sc?'<div class="tip">Ainda em dúvida entre estas. Cante mais um pedaço.</div>':'')+R.slice(0,3).map((x,i)=>`<button class="res" data-i="${LIB.indexOf(x.o)}">${i?'':'⭐ '}<b>${esc(x.o.t)}</b> <small>${esc(x.o.a||'')} · tom ${keyTxt(x.o.k,x.o.m)}</small></button>`).join('');
   if(auto&&(R.length===1&&R[0].sc>=6||R.length>1&&R[0].sc>=6&&R[0].sc>=1.8*R[1].sc))return R[0].o;return null}
 $('qres').onclick=e=>{const b=e.target.closest('.res');if(b)openSong(LIB[+b.dataset.i])};
 let qT=0;$('qq').oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>showResults($('qq').value),250)};
@@ -416,8 +448,9 @@ $('sing').onclick=async()=>{const SRc=window.SpeechRecognition||window.webkitSpe
   rec=new SRc();rec.lang='pt-BR';rec.continuous=true;rec.interimResults=true;let txt='',done=false;
   $('sing').textContent='⏹ Parar (ouvindo a letra…)';$('heard').textContent='Cante ou deixe tocar perto do celular…';
   const fin=()=>{if(done)return;done=true;try{rec.stop()}catch(e){}};const tm=setTimeout(fin,20000);
-  rec.onresult=async e=>{let all='';for(let i=0;i<e.results.length;i++)all+=e.results[i][0].transcript+' ';txt=all;$('heard').textContent='“'+all.trim()+'”';
-    const hit=await showResults(all,true);if(hit){fin();openSong(hit)}};
+  let fz='';rec.onresult=async e=>{let fin2='',tmp='';for(let i=0;i<e.results.length;i++){if(e.results[i].isFinal)fin2+=e.results[i][0].transcript+' ';else tmp+=e.results[i][0].transcript+' '}
+    $('heard').textContent='“'+(fin2+tmp).trim()+'”';if(fin2===fz)return;fz=fin2;   // só procura quando a frase fecha: a lista não fica pulando
+    const hit=await showResults(fin2,true);if(hit){fin();openSong(hit)}};
   rec.onerror=e=>{$('heard').textContent=e.error==='not-allowed'?'Permita o microfone para o Chrome.':e.error==='network'?'O reconhecimento da letra precisa de internet.':e.error==='no-speech'?'Não ouvi palavras. Chegue mais perto de quem canta.':'Erro: '+e.error};
   rec.onend=()=>{clearTimeout(tm);rec=null;$('sing').textContent='🗣️ Reconhecer pela letra cantada';if(wasLive)start()};
   try{rec.start()}catch(e){rec=null;$('heard').textContent='Não consegui começar. Tente de novo.'}};
