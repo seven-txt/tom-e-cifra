@@ -3,7 +3,7 @@ name: Gerar APK
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['index.html', 'songs.json', 'android/**', '.github/workflows/apk.yml']
+    paths: ['*.html', 'songs.json', 'android/**', '.github/workflows/apk.yml']
   workflow_dispatch:
 
 concurrency:
@@ -31,7 +31,7 @@ jobs:
       - name: Copiar o app para dentro do APK
         run: |
           mkdir -p android/app/src/main/assets
-          cp index.html songs.json android/app/src/main/assets/
+          cp *.html songs.json android/app/src/main/assets/
 
       - name: Compilar
         working-directory: android
