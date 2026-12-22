@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { createIdentifier } from './identify.ts';
 import type { Store } from './store.ts';
+import { readWav } from './wav.ts';
 
 export interface ApiOptions { store: Store; identify: ReturnType<typeof createIdentifier>; token?: string; origins?: string[]; maxQueue?: number }
 class HttpError extends Error { readonly status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
@@ -52,7 +53,11 @@ export function createApi(o: ApiOptions): Server {
     if (!allowed(req)) throw new HttpError(401, 'token ausente ou inválido');
 
     if (route === 'POST /v1/identify') {
-      const audio = await body(req, 5 * MB), r = await o.identify(audio, req.headers['content-type'] ?? 'audio/wav');
+      const audio = await body(req, 5 * MB), type = sniff(audio);
+      // confere antes de reservar: arquivo errado não pode gastar uma consulta paga
+      if (type !== 'audio/wav') throw new HttpError(415, 'mande WAV');
+      try { readWav(audio); } catch (e) { throw new HttpError(422, (e as Error).message); }
+      const r = await o.identify(audio, type);
       return json(res, r.status === 'unavailable' ? 503 : 200, r);
     }
     if (route === 'POST /v1/imports' || route === 'POST /v1/analyses') {

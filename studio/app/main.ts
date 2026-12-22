@@ -1,9 +1,10 @@
 import type { Analysis } from '../core/audio.ts';
 import { progressionSignature, similar } from '../core/audio.ts';
 import { dropDHelps, shapes, suggestSetups, TUNINGS } from '../core/guitar.ts';
-import { chooseKeys, inversions, keyboardPart, writtenInversion, type ChordRef } from '../core/keyboard.ts';
+import { chooseKeys, inversions, keyboardPart, writtenInversion } from '../core/keyboard.ts';
 import { songsFromText } from '../core/layout.ts';
-import { parsedChords, retext, settleKey, showChord, showKey, songChords, songKey, toChordPro, toText, usedChords, validateSong, words, type PlacedChord, type Song, type SongLine, type VoicingSize } from '../core/song.ts';
+import { makeSnapshot, parseSnapshot, planImport, PRESETS, stamp, type SnapSong, type Snapshot } from '../core/snapshot.ts';
+import { findChord, findLine, parsedChords, retext, settleKey, showChord, showKey, songChords, songKey, toChordPro, toText, usedChords, validateSong, withIds, words, type ChordRef, type PlacedChord, type Song, type SongLine, type VoicingSize } from '../core/song.ts';
 import { chordName, harmonicField, isDiatonic, keyName, noteName, parseChord, parseKey, romanNumeral, transposeChord, transposeKey, type Accidental, type Key } from '../core/theory.ts';
 import { keyLabel } from '../core/trust.ts';
 import { importPdf, importPhotos, type ImportResult } from '../pipeline/import.ts';
@@ -65,7 +66,7 @@ async function importFiles(files: File[]): Promise<void> {
     for (const f of files) {
       if (f.type.startsWith('image/')) { if (!await away(f)) photos.push(f); continue; }
       const title = f.name.replace(/\.\w{2,5}$/, '');
-      if (/json$/i.test(f.name)) { const j = JSON.parse(await f.text()) as unknown; added.push(...await addSongs((Array.isArray(j) ? j : [j]).map(validateSong))); read++; continue; }
+      if (/json$/i.test(f.name)) { const j = JSON.parse(await f.text()) as unknown; if ((j as { format?: string })?.format === 'galo-estudio') { await restore(parseSnapshot(j)); return; } added.push(...await addSongs((Array.isArray(j) ? j : [j]).map(validateSong))); read++; continue; }
       if (f.type.startsWith('text/') || /\.(txt|cho|pro|chordpro|crd)$/i.test(f.name)) { const s = songsFromText(await f.text(), title); read += s.length; added.push(...await addSongs(s)); continue; }
       if (await away(f)) continue;
       show(`Abrindo ${f.name}`, 0);
@@ -114,7 +115,7 @@ function pasteDialog(): void {
 function openSong(v: db.Saved): void { current = v; editing = false; undo = []; show('song'); renderSong(); scrollTo(0, 0); }
 function change(fn: (v: db.Saved) => void): void { if (!current) return; fn(current); void save(current); renderSong(); }
 /** Mudou a música (e não só a vista): a edição entra na fila para o servidor, se houver um. */
-const touch = (v: db.Saved): void => { v.rev++; v.cloud = { ...v.cloud, dirty: true }; syncSoon(); };
+const touch = (v: db.Saved): void => { v.song = withIds(v.song); v.rev++; v.cloud = { ...v.cloud, dirty: true }; syncSoon(); };
 function edit(fn: (s: Song) => Song | void): void { if (!current) return; undo.push(JSON.stringify(current.song)); if (undo.length > 30) undo.shift(); change(v => { v.song = fn(v.song) ?? v.song; touch(v); }); }
 
 function renderSong(): void {
@@ -140,20 +141,21 @@ function renderSong(): void {
 }
 function body(v: db.Saved): HTMLElement[] {
   if (v.photo && !v.song.sections.length) return [h('img', { class: 'paper', src: pictureOf(v), alt: 'Folha original' })];
-  return v.song.sections.map((sec, i) => h('section', {}, sec.name && h('h3', {}, sec.name), ...sec.lines.map((l, j) => lineView(v, l, i, j))));
+  return v.song.sections.map(sec => h('section', {}, sec.name && h('h3', {}, sec.name), ...sec.lines.map(l => lineView(v, l, { sectionId: sec.id!, lineId: l.id! }))));
 }
-function lineView(v: db.Saved, l: SongLine, i: number, j: number): HTMLElement {
+type LineRef = Pick<ChordRef, 'sectionId' | 'lineId'>;
+function lineView(v: db.Saved, l: SongLine, ref: LineRef): HTMLElement {
   if (l.kind === 'verbatim') return h('pre', {}, l.text);
   let at = 0;
   // o nome do acorde só alarga a palavra quando o próximo acorde está perto demais; senão a letra fica corrida
   const spots = l.chords.map(c => c.at).sort((a, b) => a - b), room = (c: PlacedChord): number => (spots.find(x => x > c.at) ?? Infinity) - c.at;
   const row = h('div', { class: `ln${l.chords.length ? ' has' : ''}${l.kind === 'chords' ? ' solo' : ''}` }, ...words(l).map(w => h('span', { class: 'w' }, ...w.map(p => {
     const start = at; at += p.text.length;
-    return h('span', { class: 'p' }, l.chords.length ? h('b', { class: `${p.chord?.suspect ? 'doubt ' : ''}${p.chord && label(p.chord.name, v).length + 2 < room(p.chord) * 0.8 ? 'free' : ''}`, ...(p.chord ? { onclick: (e: Event) => { e.stopPropagation(); chordSheet(v, i, j, p.chord!); }, role: 'button', tabindex: 0 } : {}) }, p.chord ? label(p.chord.name, v) : '\u200b') : null,
-      editing ? h('span', { class: 't' }, ...[...p.text].map((c, n) => h('i', { onclick: () => addChord(i, j, start + n) }, c))) : h('span', { class: 't' }, p.text));
+    return h('span', { class: 'p' }, l.chords.length ? h('b', { class: `${p.chord?.suspect ? 'doubt ' : ''}${p.chord && label(p.chord.name, v).length + 2 < room(p.chord) * 0.8 ? 'free' : ''}`, ...(p.chord ? { onclick: (e: Event) => { e.stopPropagation(); chordSheet(v, { ...ref, chordId: p.chord!.id! }); }, role: 'button', tabindex: 0 } : {}) }, p.chord ? label(p.chord.name, v) : '\u200b') : null,
+      editing ? h('span', { class: 't' }, ...[...p.text].map((c, n) => h('i', { onclick: () => addChord(ref, start + n) }, c))) : h('span', { class: 't' }, p.text));
   }))));
   const melody = l.melody?.length && cfg.instrument === 'teclado' && !v.semis ? h('div', { class: 'mel' }, l.melody.join(' ')) : null;
-  return h('div', { class: 'lw' }, melody, row, editing && h('button', { class: 'pen', 'aria-label': 'Editar letra desta linha', onclick: () => textSheet(i, j) }, '✎'));
+  return h('div', { class: 'lw' }, melody, row, editing && h('button', { class: 'pen', 'aria-label': 'Editar letra desta linha', onclick: () => textSheet(ref) }, '✎'));
 }
 /** Campo harmônico no tom atual; acende os que a música usa. */
 function renderField(box: HTMLElement, v: db.Saved): void {
@@ -181,7 +183,7 @@ function howTo(name: string, place?: { v: db.Saved; ref: ChordRef }): HTMLElemen
   const c = parseChord(name)!, box = h('div', { class: 'how' });
   if (cfg.instrument === 'violao') box.append(...shapes(c).slice(0, 5).map(sh => h('button', { class: 'dia', 'aria-label': 'Ouvir', onclick: () => playNotes(sh.frets.flatMap((f, i) => (f === null ? [] : [TUNINGS[0].midi[i] + f])), 0.03) }, fretboard(sh, name, TUNINGS[0]))));
   else {
-    const size = place?.v.song.keyboard?.size ?? 'full', now = place && keyboardPart(place.v.song, { semis: place.v.semis, prefer: place.v.prefer }).find(p => p.ref.section === place.ref.section && p.ref.line === place.ref.line && p.ref.chord === place.ref.chord);
+    const size = place?.v.song.keyboard?.size ?? 'full', now = place && keyboardPart(place.v.song, { semis: place.v.semis, prefer: place.v.prefer }).find(p => p.ref.chordId === place.ref.chordId);
     const use = (inversion: 0 | 1 | 2 | 3 | null, all: boolean): void => { const { ref } = place!; closeSheet(); edit(x => chooseKeys(x, ref, inversion === null ? null : { inversion }, all)); };
     const written = writtenInversion(c);
     box.append(...inversions(c, size).map((v, i) => { const here = now?.voicing.inversion === i, k = i as 0 | 1 | 2 | 3; return h('div', { class: `inv${here ? ' here' : ''}` }, h('p', {}, h('b', {}, i ? `${i}ª inversão` : 'Posição fundamental'), ` Esquerda: ${noteName(v.left[0].note, cfg.notation)}`, button('Ouvir', () => playNotes([v.left[0].midi, ...v.right.map(n => n.midi)]))), keyboard(v, cfg.notation, m => playNotes([m])),
@@ -197,33 +199,37 @@ function toOriginal(typed: string, v: db.Saved): string | null {
   const c = parseChord(typed) ?? parseChord(typed, 'latin'); if (!c) return null;
   const shift = v.semis - capoOf(v); return chordName(transposeChord(c, -shift, transposeKey(songKey(v.song), shift, v.prefer)));
 }
-function chordSheet(v: db.Saved, i: number, j: number, c: PlacedChord): void {
+/** Aplica no acorde certo ou avisa que ele sumiu; nunca acerta o vizinho por engano. */
+const MOVED = 'Esse trecho mudou enquanto você editava. Toque nele de novo.';
+function onChord(ref: ChordRef, fn: (c: PlacedChord, s: Song) => void): void { closeSheet(); if (!current || !findChord(current.song, ref)) { say(MOVED, true); return; } edit(s => { fn(findChord(s, ref)!, s); }); }
+function onLine(ref: LineRef, fn: (f: NonNullable<ReturnType<typeof findLine>>, s: Song) => void): void { closeSheet(); if (!current || !findLine(current.song, ref)) { say(MOVED, true); return; } edit(s => { fn(findLine(s, ref)!, s); }); }
+function chordSheet(v: db.Saved, ref: ChordRef): void {
+  const c = findChord(v.song, ref); if (!c) { say(MOVED, true); return; }
   const shown = showChord(c.name, songKey(v.song), { semis: v.semis, capo: capoOf(v), prefer: v.prefer });
   const input = h('input', { value: label(c.name, v), autocapitalize: 'characters', autocomplete: 'off', 'aria-label': 'Acorde', onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') apply(input.value); } });
-  const target = (s: Song): PlacedChord => s.sections[i].lines[j].chords[v.song.sections[i].lines[j].chords.indexOf(c)];
-  const set = (name: string): void => { closeSheet(); edit(s => { const t = target(s); t.name = name; t.confidence = 1; delete t.suspect; delete t.raw; delete t.options; delete t.keys; refreshKey(s); }); };
+  const set = (name: string): void => onChord(ref, (t, s) => { t.name = name; t.confidence = 1; delete t.suspect; delete t.raw; delete t.options; delete t.keys; refreshKey(s); });
   const apply = (typed: string): void => { const n = toOriginal(typed, v); if (n) set(n); else say('Não reconheci esse acorde. Exemplos: D/F#, Am7(b5), Sol7.', true); };
   const picks = [...new Set([...(c.options ?? []), ...usedChords(v.song)])].filter(n => n !== c.name && parseChord(n)).slice(0, 10);
-  const move = (d: number): void => { closeSheet(); edit(s => { const t = target(s); t.at = Math.max(0, t.at + d); }); };
+  const move = (d: number): void => onChord(ref, t => { t.at = Math.max(0, t.at + d); });
   sheet(label(c.name, v),
     c.suspect && h('div', { class: 'ask' }, h('p', {}, c.raw ? `No papel parecia "${c.raw}".` : 'O leitor ficou em dúvida neste acorde.'), button('Está certo', () => set(c.name), 'main')),
-    howTo(shown, { v, ref: { section: i, line: j, chord: v.song.sections[i].lines[j].chords.indexOf(c) } }),
+    howTo(shown, { v, ref }),
     h('details', { open: !!c.suspect || editing }, h('summary', {}, 'Corrigir'), h('div', { class: 'bar' }, input, button('Trocar', () => apply(input.value), 'main')),
       h('div', { class: 'picks' }, ...picks.map(n => button(label(n, v), () => set(n)))),
-      h('div', { class: 'bar' }, button('◀ Mover', () => move(-1)), button('Mover ▶', () => move(1)), button('Apagar', () => { closeSheet(); edit(s => { const l = s.sections[i].lines[j]; l.chords.splice(v.song.sections[i].lines[j].chords.indexOf(c), 1); }); }))));
+      h('div', { class: 'bar' }, button('◀ Mover', () => move(-1)), button('Mover ▶', () => move(1)), button('Apagar', () => onLine(ref, f => { f.line.chords = f.line.chords.filter(x => x.id !== ref.chordId); })))));
 }
 /** Tom estimado acompanha as correções; tom escrito no papel ou escolhido pela pessoa não muda sozinho. */
 function refreshKey(s: Song): void { if (s.keySource === 'estimated') settleKey(s, null); }
-function addChord(i: number, j: number, at: number): void {
+function addChord(ref: LineRef, at: number): void {
   const v = current!, input = h('input', { autocapitalize: 'characters', autocomplete: 'off', placeholder: 'Ex.: D/F#', 'aria-label': 'Novo acorde', onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') add(toOriginal(input.value, v)); } });
-  const add = (n: string | null): void => { if (!n) { say('Não reconheci esse acorde.', true); return; } closeSheet(); edit(s => { s.sections[i].lines[j].chords.push({ at, name: n, confidence: 1 }); s.sections[i].lines[j].chords.sort((a, b) => a.at - b.at); refreshKey(s); }); };
+  const add = (n: string | null): void => { if (!n) { say('Não reconheci esse acorde.', true); return; } onLine(ref, (f, s) => { f.line.chords.push({ at, name: n, confidence: 1 }); f.line.chords.sort((a, b) => a.at - b.at); refreshKey(s); }); };
   sheet('Novo acorde aqui', h('div', { class: 'bar' }, input, button('Pôr', () => add(toOriginal(input.value, v)), 'main')), h('div', { class: 'picks' }, ...usedChords(v.song).slice(0, 12).map(n => button(label(n, v), () => add(n)))));
   input.focus();
 }
-function textSheet(i: number, j: number): void {
-  const input = h('input', { value: current!.song.sections[i].lines[j].text, 'aria-label': 'Letra' });
-  sheet('Editar letra', input, button('Salvar', () => { closeSheet(); edit(s => { s.sections[i].lines[j] = retext(s.sections[i].lines[j], input.value.trimEnd()); }); }, 'main'),
-    button('Apagar linha', () => { closeSheet(); edit(s => { s.sections[i].lines.splice(j, 1); }); }));
+function textSheet(ref: LineRef): void {
+  const input = h('input', { value: findLine(current!.song, ref)?.line.text ?? '', 'aria-label': 'Letra' });
+  sheet('Editar letra', input, button('Salvar', () => onLine(ref, f => { f.section.lines[f.at] = retext(f.line, input.value.trimEnd()); }), 'main'),
+    button('Apagar linha', () => onLine(ref, f => { f.section.lines.splice(f.at, 1); })));
   input.focus();
 }
 function capoSheet(): void {
@@ -243,7 +249,7 @@ function moreSheet(): void {
   sheet('Opções',
     choice('Notas', cfg.notation, [['letters', 'C D E'], ['latin', 'Dó Ré Mi']], x => { cfg.notation = x; }),
     choice<Accidental>('Tons com # ou b', v.prefer, [['auto', 'Automático'], ['sharp', '♯'], ['flat', '♭']], x => { v.prefer = x; void save(v); }),
-    cfg.instrument === 'teclado' && choice<VoicingSize>('Mão direita no teclado', v.song.keyboard?.size ?? 'full', [['full', 'Completo'], ['triad', 'Tríade'], ['tetrad', 'Tétrade'], ['shell', '3ª e 7ª']], x => { edit(s => ({ ...s, keyboard: { size: x } })); }),
+    cfg.instrument === 'teclado' && choice<VoicingSize>('Mão direita no teclado', v.song.keyboard?.size ?? 'full', (cfg.presets ?? PRESETS).map(p => [p.size, p.label]), x => { edit(s => ({ ...s, keyboard: { size: x } })); }),
     h('div', {}, h('p', {}, 'Tamanho da letra'), h('div', { class: 'bar' }, button('A−', () => resize(-2)), button('A+', () => resize(2)))),
     h('details', {}, h('summary', {}, 'Título, artista e tom original'), title, artist, keyIn, button('Salvar', () => { const k = parseKey(keyIn.value); if (!k) { say('Tom inválido. Exemplos: D, F#m, Bb.', true); return; } closeSheet(); edit(s => { s.title = title.value.trim() || s.title; s.artist = artist.value.trim(); if (keyName(k) !== s.key) { s.key = keyName(k); s.keySource = 'user'; s.keyConfidence = 1; } }); renderList(); }, 'main')),
     h('div', {}, h('p', {}, 'Guardar cópia'), h('div', { class: 'bar' }, button('Texto', () => download(`${file}.txt`, toText(v.song, view), 'text/plain')), button('ChordPro', () => download(`${file}.cho`, toChordPro(v.song, view), 'text/plain')), button('JSON', () => download(`${file}.json`, JSON.stringify(v.song, null, 1), 'application/json')))),
@@ -328,12 +334,44 @@ async function identify(): Promise<void> {
   } catch (e) { $('who').textContent = `Não consegui consultar: ${(e as Error).message}.`; }
 }
 
+// ================================================================ cópia entre máquinas
+const toData = (b: Blob): Promise<string> => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+const fromData = (d: string): Blob => new Blob([Uint8Array.from(atob(d.slice(d.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: d.slice(5, d.indexOf(';')) });
+const viewOf = (v: db.Saved): SnapSong['view'] => ({ semis: v.semis, capo: v.capo, prefer: v.prefer, minutes: v.minutes });
+async function exportAll(): Promise<void> {
+  const songs: SnapSong[] = []; for (const v of library) songs.push({ id: v.id, song: v.song, view: viewOf(v), ...(v.photo ? { photo: await toData(v.photo) } : {}) });
+  const text = JSON.stringify(makeSnapshot(songs, cfg.presets ?? PRESETS, cfg), null, 1);
+  for (const v of library) v.base = stamp(v.song);                      // daqui em diante dá para saber o que mudou depois desta cópia
+  await db.put(library);
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: `estudio-${new Date().toISOString().slice(0, 10)}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  say(`${songs.length} música(s) exportadas. A senha do servidor não vai no arquivo.`);
+}
+const unpack = (e: SnapSong, clean: boolean): db.Saved => ({ ...db.wrap(e.song), id: e.id, ...e.view, base: stamp(e.song), cloud: { version: null, dirty: !clean }, ...(e.photo ? { photo: fromData(e.photo) } : {}) });
+async function restore(s: Snapshot): Promise<void> {
+  const empty = !library.length, plan = planImport(library, s.songs), added = plan.add.map(e => unpack(e, false)), changed: db.Saved[] = [];
+  for (const e of plan.both) { const c = unpack({ ...e, song: { ...e.song, title: `${e.song.title} (da cópia)` } }, false); c.id = db.wrap(e.song).id; added.push(c); const v = library.find(x => x.id === e.id)!; v.base = stamp(e.song); changed.push(v); }      // já vista: importar o mesmo arquivo de novo não cria outra
+  for (const e of plan.update) { const v = library.find(x => x.id === e.id)!; Object.assign(v, e.view, { song: e.song, base: stamp(e.song) }, e.photo ? { photo: fromData(e.photo) } : {}); touch(v); changed.push(v); }
+  await db.put([...added, ...changed]); library.push(...added);
+  if (empty) { Object.assign(cfg, s.prefs, { presets: s.presets }); db.saveSettings(cfg); }
+  renderList(); syncSoon();
+  say([plan.add.length && `${plan.add.length} nova(s)`, plan.update.length && `${plan.update.length} atualizada(s)`, plan.both.length && `${plan.both.length} mudaram dos dois lados: ficaram as duas`, plan.keep.length && `${plan.keep.length} já estavam em dia`].filter(Boolean).join('. ') || 'A cópia está vazia.');
+}
+/** Só no primeiro uso, com o aparelho vazio. Apagar as músicas depois não traz o seed de volta. */
+async function plant(): Promise<void> {
+  const raw = $('seed').textContent ?? ''; if (cfg.seeded) return;
+  if (!library.length && raw && !(await db.gone()).length) {
+    const s = parseSnapshot(JSON.parse(raw)), list = s.songs.map(e => unpack(e, true));      // clean: exemplo intocado não sobe para o servidor
+    await db.put(list); library.push(...list); Object.assign(cfg, s.prefs, { presets: s.presets });
+  }
+  cfg.seeded = true; db.saveSettings(cfg);
+}
+
 // ================================================================ servidor (opcional)
 const cloud = (): Api => api(cfg.server, cfg.token);
 /** O que a sincronização enxerga deste aparelho. Folha só em imagem fica de fora: não há cifra para mandar. */
 const local: Local = {
   items: () => library.filter(v => v.song.sections.length).map(v => ({ id: v.id, song: v.song, cloud: v.cloud, rev: v.rev })),
-  async update(id, rev, c) { const v = library.find(x => x.id === id); if (!v || v.rev !== rev) return false; if (c.song) v.song = c.song; v.cloud = c.cloud; await db.put([v]); if (v === current && c.song) { undo = []; repaint(); } return true; },
+  async update(id, rev, c) { const v = library.find(x => x.id === id); if (!v || v.rev !== rev) return false; if (c.song) v.song = withIds(c.song); v.cloud = c.cloud; await db.put([v]); if (v === current && c.song) { undo = []; repaint(); } return true; },
   async add(id, song, version) { const v = { ...db.wrap(song), id, cloud: { version, dirty: false } }; await db.put([v]); library.push(v); },
   async drop(id) { const v = library.find(x => x.id === id); if (!v) return; await db.remove(v, false); library = library.filter(x => x !== v); if (v === current) { current = null; closeSheet(); if (!$('song').hidden || !$('stage').hidden) { show('songs'); say('Esta música foi apagada em outro aparelho.'); } } },
   gone: db.gone, forget: async id => { await db.forget(id); },
@@ -394,8 +432,11 @@ function serverSheet(): void {
   const check = (text: string, on: boolean): [HTMLElement, HTMLInputElement] => { const i = h('input', { type: 'checkbox', checked: on }); return [h('label', { class: 'check' }, i, text), i]; };
   const [shareL, share] = check('Sincronizar minhas músicas entre aparelhos (as letras vão para o servidor)', cfg.share), [readL, read] = check('Ler PDF, foto e gravação no servidor', cfg.remoteRead);
   const store = async (): Promise<void> => {
-    const next = url.value.trim();
+    const next = url.value.trim().replace(/\/+$/, '');
     if (next && !/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(next)) { say('Use um endereço https://', true); return; }
+    if (next && new URL(next).origin !== db.allowed) {                  // endereço novo: a página só pode falar com ele depois de recarregar com a política dele
+      Object.assign(cfg, { server: next, token: token.value, share: share.checked, remoteRead: read.checked, confirm: true }); db.saveSettings(cfg); db.carryToken(token.value); location.reload(); return;
+    }
     if (next) try { await api(next, token.value).list(); } catch (e) { say(`Não conectei: ${(e as Error).message}.`, true); return; }
     Object.assign(cfg, { server: next, token: token.value, share: share.checked, remoteRead: read.checked }); db.saveSettings(cfg); closeSheet(); say(next ? 'Servidor conectado.' : 'Servidor desligado. Tudo continua neste aparelho.'); renderCloud(); void syncNow(); void followJobs();
   };
@@ -430,7 +471,9 @@ click('capo', capoSheet); click('more', moreSheet); click('editB', () => { editi
 click('stageB', () => void stage()); click('stOut', leaveStage); click('roll', () => setRoll(!rolling)); click('stA', () => resize(2)); click('sta', () => resize(-2));
 for (const [id, d] of [['slower', 0.25], ['faster', -0.25]] as const) click(id, () => { const v = current!; v.minutes = Math.max(0.5, Math.min(15, v.minutes + d)); $('time').textContent = clock(v.minutes); void save(v); });
 click('stF', () => { $('stField').hidden = !$('stField').hidden; });
-click('mic', () => void listen()); click('ident', () => void identify()); click('server', serverSheet); click('cloud', () => { const v = library.find(x => x.cloud.theirs); if (v) conflictSheet(v); else void syncNow(); }); click('paste', pasteDialog); click('stopB', () => cancel?.abort());
+click('mic', () => void listen()); click('ident', () => void identify()); click('server', serverSheet); click('export', () => void exportAll().catch((e: Error) => say(e.message, true))); click('share', serverSheet);
+$('restore').addEventListener('change', e => { const i = e.target as HTMLInputElement, f = i.files?.[0]; i.value = ''; if (f) void f.text().then(t => restore(parseSnapshot(JSON.parse(t)))).catch((err: Error) => say(err instanceof SyntaxError ? 'Esse arquivo não é um JSON.' : err.message, true)); });
+click('cloud', () => { const v = library.find(x => x.cloud.theirs); if (v) conflictSheet(v); else void syncNow(); }); click('paste', pasteDialog); click('stopB', () => cancel?.abort());
 for (const id of ['file', 'photo']) $(id).addEventListener('change', e => { const i = e.target as HTMLInputElement, f = [...i.files ?? []]; i.value = ''; void importFiles(f); });
 $('sound').addEventListener('change', e => { const i = e.target as HTMLInputElement, f = i.files?.[0]; i.value = ''; if (!f) return; stopMic(); audio(); $('heard').replaceChildren(h('p', { class: 'tip' }, 'Analisando…')); void decode(f).then(async x => { lastClip = x; if (!await hearAway(f.name)) await hear(); }, () => say('Não consegui abrir esse áudio.', true)); });
 $('q').addEventListener('input', renderList);
@@ -448,5 +491,9 @@ show('songs');
 renderLost();
 const OFFLINE: Record<Offline, string> = { file: 'Pronto para usar sem internet.', saved: 'Guardado neste aparelho. Abre sem internet.', 'page-only': 'Este navegador não guardou o app: sem internet, não feche esta aba.' };
 void keepOffline().then(k => { $('offline').textContent = OFFLINE[k]; });
-db.all().then(x => { library = x; renderList(); void syncNow(); void followJobs(); }, (e: Error) => { renderList(); say(/abas/.test(e?.message) ? e.message : 'Este navegador não deixa salvar músicas (aba anônima?).', true); });
+db.all().then(async x => {
+  library = x; await plant().catch((e: Error) => say(e.message, true)); renderList();
+  if (cfg.confirm) { cfg.confirm = false; db.saveSettings(cfg); show('listen'); serverSheet(); ($('sheet').querySelector('button.main') as HTMLButtonElement).click(); return; }      // voltou da recarga: testa a conexão
+  void syncNow(); void followJobs();
+}, (e: Error) => { renderList(); say(/abas/.test(e?.message) ? e.message : 'Este navegador não deixa salvar músicas (aba anônima?).', true); });
 addEventListener('online', () => { void syncNow(); void followJobs(); });

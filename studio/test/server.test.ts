@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { parseSnapshot } from '../core/snapshot.ts';
 import { createApi } from '../server/api.ts';
 import { acrcloud, audd, createIdentifier, Refused, type Provider } from '../server/identify.ts';
 import { Store, type Job, type SongEntry } from '../server/store.ts';
@@ -116,6 +117,12 @@ test('banco da versão anterior é atualizado sem perder músicas nem fila', () 
   let now = t.open(); const epoch = now.epoch(); assert.equal(now.song('a')!.version, 4); assert.equal(now.claim()!.id, 'j'); now.close();
   now = t.open(); assert.equal(now.epoch(), epoch); now.close(); t.done();
 });
+test('seed: só em banco vazio, uma vez, e a lista sai com título (operador ->> do SQLite)', () => {
+  const t = scratch(), list = parseSnapshot(JSON.parse(readFileSync(new URL('../data/seed.json', import.meta.url), 'utf8'))).songs; let s = t.open();
+  assert.equal(s.seed(list), 3); assert.equal(s.seed(list), 0); assert.deepEqual(s.listSongs().map(x => [x.title, x.key, x.version]), [['Barco de Papel', 'Eb', 1], ['Janela Aberta', 'G', 1], ['Roda de Domingo', 'Am', 1]]);
+  for (const x of list) s.deleteSong(x.id, 1); s.close(); s = t.open(); assert.equal(s.seed(list), 0); s.close(); t.done();      // apagou tudo: não volta
+  const u = scratch(), o = u.open(); o.saveSong('minha', list[0].song, 0); assert.equal(o.seed(list), 0); assert.equal(o.listSongs().length, 1); o.close(); u.done();
+});
 test('desligar no meio devolve o trabalho sem contar como queda', async () => {
   const t = scratch(), s = t.open(), id = s.enqueue('import', new TextEncoder().encode('%PDF'), 'a', 'application/pdf');
   for (let i = 0; i < 5; i++) { const j = s.claim()!; assert.equal(j.attempt, i + 1); assert.ok(s.release(j)); assert.equal(s.finish(j, 'atrasado'), false); }
@@ -128,7 +135,11 @@ test('API: sem token não entra; origem estranha não recebe CORS', async () => 
   assert.equal((await fetch(`${base}/v1/songs`)).status, 401);
   assert.equal((await fetch(`${base}/healthz`)).status, 200);
   const r = await fetch(`${base}/healthz`, { headers: { origin: 'https://outro.exemplo' } }); assert.equal(r.headers.get('access-control-allow-origin'), null);
-  assert.equal((await fetch(`${base}/v1/identify`, { method: 'POST', headers: auth, body: new Uint8Array(5) })).status, 200);
+  const ask = (b: BodyInit) => fetch(`${base}/v1/identify`, { method: 'POST', headers: { ...auth, 'content-type': 'audio/wav' }, body: b }), day = new Date().toISOString().slice(0, 10), before = store.spent(day);
+  assert.equal((await ask(new Uint8Array(5))).status, 415); assert.equal((await ask('%PDF-1.7')).status, 415);      // o cabeçalho diz WAV, os bytes não
+  assert.equal((await ask(new Uint8Array([...new TextEncoder().encode('RIFF0000WAVE'), ...new Array(60).fill(0)]))).status, 422);
+  assert.equal(store.spent(day), before);                                          // nada disso gastou consulta
+  assert.equal((await ask(writeWav(new Float32Array(16000), 16000) as BodyInit)).status, 200); assert.equal(store.spent(day), before + 1);
 });
 
 test('importar PDF pela fila devolve a música transponível', async () => {

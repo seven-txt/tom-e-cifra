@@ -14,7 +14,9 @@ Precisa de Node 22.18 ou mais novo.
 ```sh
 npm ci
 npm run typecheck
-npm test              # 75 testes, uns 30 s
+npm test              # 82 testes, uns 30 s
+npm run smoke         # sobe o servidor num banco novo; se falhar, mostra o log dele
+npm run seed          # refaz data/seed.json
 npm run build         # gera ../estudio.html e ../estudio-sw.js
 npm run bench:pdf     # tabela de leitura de PDF e foto
 npm run bench:audio   # tabela de tom, acordes e modulação
@@ -31,6 +33,7 @@ npm start             # API em http://127.0.0.1:8787
 | `PORT`, `HOST` | `8787`, `127.0.0.1` | Endereço. Fora de `localhost`, `API_TOKEN` é obrigatório. |
 | `DATA_DIR` | `./data` | Banco SQLite e arquivos temporários. |
 | `API_TOKEN` | vazio | Exigido em `Authorization: Bearer …`. |
+| `SEED_FILE` | `data/seed.json` | Músicas do primeiro uso, só em banco vazio. Vazio desliga. |
 | `ALLOWED_ORIGINS` | vazio | Sites que podem chamar a API, separados por vírgula. |
 | `ACRCLOUD_HOST`, `ACRCLOUD_KEY`, `ACRCLOUD_SECRET` | vazio | Primeiro serviço de identificação. |
 | `AUDD_TOKEN` | vazio | Segundo serviço, ou o único. |
@@ -45,7 +48,8 @@ npm start             # API em http://127.0.0.1:8787
 | `core/layout.ts` | De texto com coordenadas para música: colunas, seções, acorde na sílaba |
 | `core/image.ts`, `core/glyphs.ts` | Endireitar e limpar a foto; leitor próprio de cifras |
 | `core/audio.ts` | Afinação, tom, acordes e modulação |
-| `core/song.ts` | Modelo JSON, validação, ChordPro |
+| `core/song.ts` | Modelo JSON, ids, validação, ChordPro |
+| `core/snapshot.ts`, `data/seed.json` | Seed, exportar e importar |
 | `pipeline/` | Junta PDF.js e Tesseract ao núcleo |
 | `server/` | API, fila, worker, AudD e ACRCloud |
 | `core/trust.ts`, `core/calibration.ts` | Quando mostrar, pedir conferência ou recusar |

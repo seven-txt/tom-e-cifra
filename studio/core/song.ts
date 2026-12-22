@@ -8,6 +8,7 @@ export type VoicingSize = 'triad' | 'tetrad' | 'full' | 'shell';
 /** Escolha de teclado. É grau, não nota: "1ª inversão" continua 1ª inversão em qualquer tom, então transpor não mexe nela. */
 export interface KeyHint { inversion?: 0 | 1 | 2 | 3; size?: VoicingSize }
 export interface PlacedChord {
+  id?: string;                // 'c12': não muda quando o acorde anda, a letra é editada ou outro acorde some
   at: number;                 // índice do caractere da letra sobre o qual o acorde cai (é o que segura a sílaba)
   name: string;               // cifra original, sempre em letras e no tom original
   confidence: number;         // 0..1; PDF com texto = 1
@@ -18,10 +19,10 @@ export interface PlacedChord {
   approx?: boolean;           // o papel não dizia a sílaba (acorde sobre notas de melodia, por exemplo)
 }
 export type SongLine =
-  | { kind: 'lyric'; text: string; chords: PlacedChord[]; melody?: string[] }
-  | { kind: 'chords'; text: ''; chords: PlacedChord[]; melody?: string[] }
-  | { kind: 'verbatim'; text: string; chords: PlacedChord[] };           // tablatura e afins: não se transpõe
-export interface Section { name: string; lines: SongLine[] }
+  | { id?: string; kind: 'lyric'; text: string; chords: PlacedChord[]; melody?: string[] }
+  | { id?: string; kind: 'chords'; text: ''; chords: PlacedChord[]; melody?: string[] }
+  | { id?: string; kind: 'verbatim'; text: string; chords: PlacedChord[] };           // tablatura e afins: não se transpõe
+export interface Section { id?: string; name: string; lines: SongLine[] }
 export interface Song {
   version: 1;
   title: string;
@@ -35,6 +36,29 @@ export interface Song {
   sections: Section[];
   warnings: string[];
 }
+
+/** Endereço estável de um acorde. Índice de lista serve para desenhar; para editar, só isto. */
+export interface ChordRef { sectionId: string; lineId: string; chordId: string }
+/**
+ * Dá identificador a quem não tem (música antiga, importada, linha nova) e conserta repetido. Conta a partir do maior
+ * que já existe, sem sorteio: a mesma música recebe os mesmos ids em dois aparelhos. Devolve a própria música se já estiver completa.
+ */
+export function withIds(song: Song): Song {
+  const all = (s: Song): { id?: string }[][] => [s.sections, s.sections.flatMap(x => x.lines), songChords(s)], groups = all(song), marks = ['s', 'l', 'c'];
+  if (groups.every(g => new Set(g.map(x => x.id)).size === g.length && g.every(x => x.id))) return song;
+  const next = structuredClone(song);
+  all(next).forEach((g, k) => {
+    let top = Math.max(0, ...g.map(x => Number(x.id?.slice(1)) || 0)); const seen = new Set<string>();
+    for (const x of g) { if (!x.id || seen.has(x.id)) x.id = `${marks[k]}${++top}`; seen.add(x.id); }
+  });
+  return next;
+}
+export function findLine(s: Song, r: Pick<ChordRef, 'sectionId' | 'lineId'>): { section: Section; line: SongLine; at: number } | null {
+  const section = s.sections.find(x => x.id === r.sectionId), at = section?.lines.findIndex(l => l.id === r.lineId) ?? -1;
+  return section && at >= 0 ? { section, line: section.lines[at], at } : null;
+}
+/** `null` quando o acorde não existe mais, por exemplo porque outra máquina o apagou. */
+export const findChord = (s: Song, r: ChordRef): PlacedChord | null => findLine(s, r)?.line.chords.find(c => c.id === r.chordId) ?? null;
 
 export const songChords = (s: Song): PlacedChord[] => s.sections.flatMap(x => x.lines.flatMap(l => l.chords));
 export const parsedChords = (s: Song): Chord[] => songChords(s).flatMap(c => parseChord(c.name) ?? []);
@@ -108,6 +132,7 @@ export function toChordPro(s: Song, v: View = { semis: 0 }): string {
 
 const SIZES: readonly unknown[] = ['triad', 'tetrad', 'full', 'shell'] satisfies VoicingSize[];
 const goodHint = (k: KeyHint | undefined): boolean => k === undefined || (!!k && typeof k === 'object' && (k.inversion === undefined || [0, 1, 2, 3].includes(k.inversion)) && (k.size === undefined || SIZES.includes(k.size)));
+const goodId = (id: unknown, mark: string): boolean => id === undefined || (typeof id === 'string' && id[0] === mark && /^\d{1,9}$/.test(id.slice(1)));
 /** Confere um JSON vindo de fora (arquivo, servidor) antes de confiar nele. Lança erro dizendo onde está o problema. */
 export function validateSong(x: unknown): Song {
   const bad = (where: string): never => { throw new Error(`música inválida: ${where}`); };
@@ -121,11 +146,11 @@ export function validateSong(x: unknown): Song {
   if (s.keyboard !== undefined && !SIZES.includes(s.keyboard?.size)) bad('keyboard');
   if (!Array.isArray(s.sections) || s.sections.length > 500) bad('sections');
   s.sections.forEach((sec, i) => {
-    if (typeof sec?.name !== 'string' || !Array.isArray(sec.lines) || sec.lines.length > 5000) bad(`sections[${i}]`);
+    if (typeof sec?.name !== 'string' || !goodId(sec.id, 's') || !Array.isArray(sec.lines) || sec.lines.length > 5000) bad(`sections[${i}]`);
     sec.lines.forEach((l, j) => {
       const at = `sections[${i}].lines[${j}]`;
-      if (!['lyric', 'chords', 'verbatim'].includes(l?.kind) || typeof l.text !== 'string' || !Array.isArray(l.chords)) bad(at);
-      for (const c of l.chords) if (!Number.isInteger(c?.at) || c.at < 0 || c.at > 2000 || !parseChord(c.name) || !goodHint(c.keys)) bad(`${at}.chords`);
+      if (!['lyric', 'chords', 'verbatim'].includes(l?.kind) || !goodId(l.id, 'l') || typeof l.text !== 'string' || !Array.isArray(l.chords)) bad(at);
+      for (const c of l.chords) if (!Number.isInteger(c?.at) || c.at < 0 || c.at > 2000 || !parseChord(c.name) || !goodId(c.id, 'c') || !goodHint(c.keys)) bad(`${at}.chords`);
     });
   });
   return s;
@@ -145,8 +170,8 @@ export function retext(line: SongLine, text: string): SongLine {
   while (a < old.length && a < text.length && old[a] === text[a]) a++;
   while (b < old.length - a && b < text.length - a && old[old.length - 1 - b] === text[text.length - 1 - b]) b++;
   const move = (at: number): number => (at <= a ? at : at >= old.length - b ? at + text.length - old.length : Math.min(at, Math.max(a, text.length - b)));
-  const chords = line.chords.map(c => ({ ...c, at: move(c.at) }));
-  return line.kind === 'verbatim' ? { ...line, text } : text ? { kind: 'lyric', text, chords, ...(line.melody ? { melody: line.melody } : {}) } : { kind: 'chords', text: '', chords };
+  const chords = line.chords.map(c => ({ ...c, at: move(c.at) })), id = line.id ? { id: line.id } : {};
+  return line.kind === 'verbatim' ? { ...line, text } : text ? { ...id, kind: 'lyric', text, chords, ...(line.melody ? { melody: line.melody } : {}) } : { ...id, kind: 'chords', text: '', chords };
 }
 /** Pedaços para a tela: cada palavra é inteira (não quebra no meio) e cada pedaço começa sob o seu acorde. */
 export interface Piece { chord: PlacedChord | null; text: string }

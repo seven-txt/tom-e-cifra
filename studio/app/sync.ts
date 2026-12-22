@@ -2,7 +2,7 @@
  * Sincronização. O aparelho é o dono: toda edição grava aqui primeiro e funciona sem internet; o servidor recebe depois.
  * Regra única: nunca escolher sozinho entre duas edições. Conflito guarda as duas e pergunta.
  */
-import type { Song } from '../core/song.ts';
+import { withIds, type Song } from '../core/song.ts';
 import type { Remote } from './remote.ts';
 
 export interface Cloud {
@@ -22,12 +22,12 @@ export interface Local {
   epoch(): string | null; setEpoch(e: string): void;
 }
 export interface Report { sent: number; received: number; conflicts: number }
-const same = (a: Song, b: Song): boolean => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: Song, b: Song): boolean => JSON.stringify(withIds(a)) === JSON.stringify(withIds(b));
 
 export async function sync(local: Local, remote: Remote): Promise<Report> {
   const r: Report = { sent: 0, received: 0, conflicts: 0 }, { epoch, songs } = await remote.list();
   if (local.epoch() !== epoch) {                                   // servidor novo ou recriado: as versões antigas não valem nada
-    for (const i of local.items()) await local.update(i.id, i.rev, { cloud: { version: null, dirty: true } });
+    for (const i of local.items()) await local.update(i.id, i.rev, { cloud: { version: null, dirty: i.cloud.dirty || i.cloud.version !== null } });      // seed intocado continua fora
     for (const g of await local.gone()) await local.forget(g.id);
     local.setEpoch(epoch);
   }
@@ -47,6 +47,7 @@ export async function sync(local: Local, remote: Remote): Promise<Report> {
     const s = there.get(i.id), known = i.cloud.version;
     if (!i.cloud.dirty) {
       if (!s) { if (known !== null && !songs.some(x => x.id === i.id)) await push(i, null); continue; }      // sumiu sem marca de apagada: devolve, nunca apaga daqui
+      // `known` nulo aqui é música do seed que ninguém mexeu: vale a do servidor, sem perguntar
       if (s.version === known) continue;
       if (s.deleted) { await local.drop(i.id); r.received++; continue; }
       const got = await remote.get(i.id); if (got && await local.update(i.id, i.rev, { song: got.song, cloud: { version: got.version, dirty: false } })) r.received++;

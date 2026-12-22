@@ -75,6 +75,11 @@ test('servidor recriado do zero não apaga a biblioteca do aparelho', async () =
   await sync(p, other); assert.equal(p.title('z1'), 'fica'); assert.equal((await other.get('z1'))!.song.title, 'fica');
   srv.close(); srv.closeAllConnections(); s2.close(); rmSync(d2, { recursive: true });
 });
+test('seed intocado não sobe nem vira conflito; editado sobe', async () => {
+  const a = new Phone(), b = new Phone(), plant = (p: Phone) => p.map.set('seed-1', { id: 'seed-1', song: make('exemplo'), rev: 0, cloud: { version: null, dirty: false } }); plant(a); plant(b);
+  await sync(a, remote); assert.equal(await remote.get('seed-1'), null);
+  a.edit('seed-1', 'mudei'); await sync(a, remote); assert.equal((await sync(b, remote)).conflicts, 0); assert.equal(b.title('seed-1'), 'mudei');
+});
 test('erros chegam com nome: sem servidor e senha errada', async () => {
   await assert.rejects(api('http://127.0.0.1:9', '').list(), (e: RemoteError) => e.status === 0);
   await assert.rejects(api(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, 'x').list(), /senha/);

@@ -34,7 +34,7 @@ Três decisões sustentam o resto.
 `npm run build` embute em `estudio.html` tudo o que o app usa: PDF.js, Tesseract, idioma português, fontes e decodificadores de escaneado (JBIG2, JPEG 2000). São 5,8 MB num arquivo só. Se a página abriu, as peças estão nela; não há segunda baixada.
 
 - **De onde abre:** APK ou arquivo no celular funcionam sem nunca ter tido internet. Pelo link, a página precisa chegar uma vez; o `estudio-sw.js` guarda essa cópia para as próximas.
-- **Prova:** a política de segurança da página recusa script de fora, e o teste de celular corta a rede logo depois de abrir, antes de usar qualquer função, e confere que nenhum pedido saiu.
+- **Prova:** a política de segurança da página recusa script de fora. Ao abrir, `app/store.ts` ainda reduz a rede ao próprio endereço e ao servidor que a pessoa salvou; trocar de servidor recarrega a página. E o teste de celular corta a rede logo depois de abrir, antes de usar qualquer função, e confere que nenhum pedido saiu.
 - **Se faltar peça:** o app compara o tamanho de cada uma ao abrir (`app/assets.ts`), diz o que ficou sem funcionar e desliga só isso. Peça corrompida é pega pelo CRC do gzip.
 - **De fora, de propósito:** tabelas de codificação asiática do PDF.js (1,7 MB). Um PDF que dependa delas dá erro claro.
 
@@ -94,6 +94,24 @@ chooseKeys(song: Song, ref: ChordRef, hint: KeyHint | null, everywhere?: boolean
 writtenInversion(chord: Chord): number | null          // C/E = 1, C/G = 2, C/D = null
 ```
 
+Seção, linha e acorde têm `id` (`s1`, `l4`, `c12`). A tela edita sempre por `{sectionId, lineId, chordId}`, nunca por posição: se o acorde sumiu enquanto a folha de edição estava aberta, o app avisa em vez de mudar o vizinho. A numeração não usa sorteio, então a mesma música recebe os mesmos ids em dois aparelhos.
+
+### Seed e cópia entre máquinas
+
+`studio/data/seed.json` e o botão **Exportar JSON** usam o mesmo formato (`core/snapshot.ts`): músicas com ids, tom e inversões escolhidos, folhas em imagem, aberturas do teclado, preferências e a situação da confiança.
+
+- **Seed:** entra só no primeiro uso e com o banco vazio, no app e no servidor. Apagar as músicas não traz o seed de volta. Exemplo intocado não sobe na sincronização.
+- **Importar não sobrescreve edição.** Cada música guarda a marca do conteúdo na última troca:
+
+| Mudou aqui? | Mudou no arquivo? | Resultado |
+|---|---|---|
+| Não | Sim | Atualiza |
+| Sim | Não | Fica a daqui |
+| Sim | Sim, ou sem histórico | Ficam as duas |
+
+- **Arquivo com um defeito** é recusado inteiro. Senha e endereço do servidor nunca são exportados.
+- **Confiança é informativa.** Um arquivo dizendo `basis: "real"` não libera a palavra "Tom"; só `core/calibration.ts` faz isso.
+
 ## 3. Transposição e enarmonia
 
 Nota é letra mais acidente, não um número de 0 a 11. Transpor move letra e semitons juntos, então Ré para Mib leva `A/C#` para `Bb/D` e nunca para `A#/D`.
@@ -136,7 +154,7 @@ Erros são `{ "error": "texto em português" }`. O tipo do arquivo é conferido 
 | Rota | Entrada | Resposta |
 |---|---|---|
 | `GET /healthz` | | `200 {ok, queue}` |
-| `POST /v1/identify` | áudio, até 5 MB | `200 {status:"match", provider, track, ms}` ou `{status:"no-match", tried, ms}`; `503 {status:"unavailable", reason, detail}` |
+| `POST /v1/identify` | WAV, até 5 MB, conferido antes de gastar consulta | `200 {status:"match", provider, track, ms}` ou `{status:"no-match", tried, ms}`; `503 {status:"unavailable", reason, detail}` |
 | `POST /v1/imports?name=` | PDF ou imagem, até 40 MB | `202 {id}` e `Location` |
 | `POST /v1/analyses` | WAV, até 60 MB | `202 {id}` e `Location` |
 | `GET /v1/jobs/:id` | | `{status, progress, attempts, error, result}` |
@@ -252,6 +270,9 @@ Desafinado +30 e −35 centésimos: 100%. As mudanças de tom foram achadas em 2
 | Serviço de áudio lento, fora do ar ou caro | Trocar, desistir, respeitar o teto | `gasto: demora não se repete…`, `gasto: teto…` | Passa com serviço simulado |
 | Servidor morto com `kill -9` durante a chamada paga | Contar no teto e não repetir | `gasto: kill -9 de verdade…` | Passa |
 | Dois pedidos iguais ao mesmo tempo | Uma chamada só | `gasto: demora não se repete…` | Passa |
+| Arquivo falso em `/v1/identify` | Recusar sem gastar consulta | `API: sem token não entra…` | Passa |
+| Acorde apagado com a edição aberta | Avisar, não mudar o vizinho | `ids: estáveis ao mover…` | Passa |
+| Importar cópia depois de editar | Não perder a edição | `importar: atualiza o que não foi mexido…` | Passa |
 | Banco da versão anterior | Atualizar sem perder nada | `banco da versão anterior…` | Passa |
 | Sem rede desde a primeira abertura | Tudo funciona, nenhum pedido sai | `npm run test:app` | Passa em Chrome simulado |
 | Página veio incompleta | Avisar e desligar só o que falta | `npm run test:app` | Passa |

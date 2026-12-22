@@ -144,6 +144,15 @@ export class Store implements Ledger {
     return (this.db.prepare(`SELECT id, version, deleted, iif(deleted, '', body ->> 'title') title, iif(deleted, '', body ->> 'artist') artist, iif(deleted, '', body ->> 'key') key FROM songs ORDER BY title`).all() as unknown as (Omit<SongEntry, 'deleted'> & { deleted: number })[])
       .map(r => ({ ...r, deleted: !!r.deleted }));
   }
+  /** Ponto de partida, uma vez na vida do banco e só se ele estiver vazio. Apagar tudo depois não traz de volta. */
+  seed(list: { id: string; song: Song }[]): number {
+    return this.atomic(() => {
+      const fresh = this.db.prepare(`INSERT INTO meta VALUES ('seeded', ?) ON CONFLICT DO NOTHING`).run(new Date().toISOString()).changes === 1;
+      if (!fresh || this.db.prepare('SELECT 1 FROM songs LIMIT 1').get()) return 0;
+      for (const x of list) this.db.prepare('INSERT INTO songs (id, version, body, updated) VALUES (?, 1, ?, ?)').run(x.id, JSON.stringify(validateSong(x.song)), Date.now());
+      return list.length;
+    });
+  }
   /** `expected` = 0 cria; senão precisa bater com a versão atual. Devolve null em conflito. */
   saveSong(id: string, body: unknown, expected: number): number | null {
     const song = JSON.stringify(validateSong(body));

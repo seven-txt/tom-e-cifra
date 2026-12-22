@@ -27,6 +27,7 @@ const js = (await build({ ...common, entryPoints: [here('../app/main.ts')], plat
 const out = readFileSync(here('../app/index.html'), 'utf8')
   .replace('/*CSS*/', () => readFileSync(here('../app/style.css'), 'utf8').trim())
   .replace('<!--ASSETS-->', () => assets)
+  .replace('/*SEED*/', () => JSON.stringify(JSON.parse(readFileSync(here('../data/seed.json'), 'utf8'))).replace(/</g, '\\u003c'))
   .replace('/*JS*/', () => js.replace(/<\/script/gi, '<\\/script'));
 writeFileSync(here('../../estudio.html'), out);
 const version = createHash('sha256').update(out).digest('hex').slice(0, 16);

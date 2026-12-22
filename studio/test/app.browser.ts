@@ -40,6 +40,7 @@ const home = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 const browser = await pw.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${dir}/som.wav`] });
 const phone = async (): Promise<any> => { const c = await browser.newContext({ ...pw.devices['Pixel 7'], permissions: ['microphone'] }); c.on('request', (q: any) => { const u = q.url(); if (/^(https?|wss?):/.test(u) && !u.startsWith('http://127.0.0.1:')) outside.push(u); }); return c; };
 const outside: string[] = [], context = await phone();
+const rows = (n: number): unknown[] => [(k: number) => document.querySelectorAll('#list .row').length === k, n];
 const page = await context.newPage(), errors: string[] = []; page.setDefaultTimeout(8000);
 page.on('pageerror', (e: Error) => errors.push(e.message));
 page.on('console', (m: any) => { if (m.type() === 'error' && !/Estimating resolution|Detected \d+ diacritics/.test(m.text())) errors.push(m.text()); });
@@ -50,8 +51,10 @@ const ok = (n: string): void => console.log('ok', n);
 await page.goto(`${home}/estudio.html`);
 await page.waitForFunction(() => /Abre sem internet/.test(document.querySelector('#offline')!.textContent!));
 await context.setOffline(true);                                        // primeira abertura, nada usado ainda: daqui em diante não há rede
+await page.waitForFunction(...rows(3)); assert.match(await text('#list'), /Janela Aberta/); await shot('0-seed'); ok('primeiro uso já abre com o seed');
+assert.match(await page.evaluate(() => new Promise<string>(done => { document.addEventListener('securitypolicyviolation', e => done(`${e.effectiveDirective} ${e.blockedURI}`), { once: true }); fetch('https://exemplo.invalid/').then(() => done('passou'), () => setTimeout(() => done('falhou, mas não pela política'), 1000)); })), /^connect-src https:\/\/exemplo\.invalid/); errors.length = 0; ok('política de rede barra endereço que não é o servidor salvo');
 await page.setInputFiles('#file', `${dir}/livro.pdf`);
-await page.waitForFunction(() => document.querySelectorAll('#list .row').length === 3); await shot('1-lista'); ok('PDF com 3 músicas');
+await page.waitForFunction(...rows(6)); await shot('1-lista'); ok('PDF com 3 músicas');
 
 await page.click('text=Manhã de Quintal'); assert.equal(await text('#keyNow'), 'D');
 await page.click('#up'); assert.equal(await text('#keyNow'), 'Eb');
@@ -89,15 +92,25 @@ await page.click('#navL'); await page.setInputFiles('#sound', `${dir}/som.wav`);
 await page.click('#mic'); await page.waitForTimeout(500); await page.waitForSelector('.bigkey', { timeout: 40_000 }); assert.equal(await text('.bigkey'), 'G'); await shot('9-ouvir'); await page.click('#mic'); ok('tom pelo microfone');
 await page.click('#ident'); assert.match(await text('#sheet'), /AudD/); await shot('9b-servidor'); await page.click('#sheet header button');
 
-await page.reload(); await page.waitForFunction(() => document.querySelectorAll('#list .row').length >= 3); await page.click('text=Manhã de Quintal'); assert.match(await text('#body'), /linda/); assert.equal(await text('#keyNow'), 'Eb'); ok('sem internet: recarrega e tudo continua lá');
+await page.reload(); await page.waitForFunction(() => document.querySelectorAll('#list .row').length >= 6); assert.equal(await page.locator('#list .row:has-text("Janela Aberta")').count(), 1); await page.click('text=Manhã de Quintal'); assert.match(await text('#body'), /linda/); assert.equal(await text('#keyNow'), 'Eb'); ok('sem internet: recarrega e tudo continua lá');
 const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(wide <= 0, `sobra ${wide}px na largura`);
 assert.equal(errors.length, 0, errors.join()); ok('nenhum erro no console');
-await context.close();
+
+// ---------------- cópia em JSON para outra máquina
+await page.click('#navS'); const [file] = await Promise.all([page.waitForEvent('download'), page.click('#export')]); await file.saveAs(`${dir}/copia.json`); const copy = readFileSync(`${dir}/copia.json`, 'utf8'), total = await page.locator('#list .row').count();
+assert.equal(JSON.parse(copy).songs.length, total); assert.doesNotMatch(copy, /"(token|server)"/);
+const other = await phone(), o = await other.newPage(); o.setDefaultTimeout(8000); await o.goto(`${home}/estudio.html`); await o.waitForFunction(...rows(3));
+await o.setInputFiles('#restore', `${dir}/copia.json`); await o.waitForFunction(...rows(total)); await o.click('text=Manhã de Quintal'); assert.equal(await o.locator('#keyNow').innerText(), 'Eb'); assert.match(await o.locator('#body').innerText(), /linda/);
+await o.locator('#body .p b[role=button]').first().click(); assert.match(await o.locator('#sheet').innerText(), /Escolhida/); await o.click('#sheet header button'); await o.click('#navS'); await o.click('#list .row:has-text("Folha ")'); assert.match(await o.locator('#body').innerText(), /digitada/);
+const retitle = async (p: any, from: string, to: string): Promise<void> => { await p.click('#navS'); await p.click(`#list .row:has-text("${from}")`); await p.click('#more'); await p.click('text=Título, artista e tom original'); await p.fill('[aria-label="Título"]', to); await p.locator('#sheet details button').click(); await p.click('#navS'); };
+await retitle(o, 'Rua das Laranjeiras', 'Editada na outra'); await o.setInputFiles('#restore', `${dir}/copia.json`); await o.waitForFunction(() => /em dia/.test(document.querySelector('#toast')!.textContent!)); assert.equal(await o.locator('#list .row:has-text("Editada na outra")').count(), 1); assert.equal(await o.locator('#list .row').count(), total); await o.screenshot({ path: `${shots ?? dir}/13-copia.png` });
+writeFileSync(`${dir}/ruim.json`, copy.replace('"semis": 1', '"semis": 99')); await o.setInputFiles('#restore', `${dir}/ruim.json`); await o.waitForFunction(() => /cópia inválida/.test(document.querySelector('#toast')!.textContent!)); assert.equal(await o.locator('#list .row').count(), total);
+await other.close(); await context.close(); ok('exporta, importa em outra máquina com tom, inversão e folha, sem sobrescrever edição');
 
 // ---------------- cópia incompleta
 const holed = await phone(), broken = await holed.newPage(); broken.setDefaultTimeout(8000); await broken.goto(`${home}/furada/estudio.html`);
 assert.match(await broken.locator('#lost').innerText(), /ler foto, ler PDF escaneado/); if (shots) await broken.screenshot({ path: `${shots}/10-incompleta.png` });
-await broken.setInputFiles('#file', `${dir}/livro.pdf`); await broken.waitForFunction(() => document.querySelectorAll('#list .row').length === 3);
+await broken.setInputFiles('#file', `${dir}/livro.pdf`); await broken.waitForFunction(...rows(6));
 await broken.setInputFiles('#photo', `${dir}/foto.jpg`); await broken.waitForFunction(() => /Falta uma peça/.test(document.querySelector('#toast')!.textContent!)); await holed.close(); ok('peça faltando: avisa, desliga só a foto e o resto funciona');
 
 // ---------------- servidor de verdade, dois aparelhos
@@ -110,8 +123,8 @@ const join = async (read: boolean): Promise<[any, any]> => {
 };
 const synced = (p: any): Promise<unknown> => p.waitForFunction(() => document.querySelector('#cloud')!.textContent === 'Tudo sincronizado');
 const rename = async (p: any, from: string, to: string): Promise<void> => { await p.click('#navS'); await p.click(`#list .row:has-text("${from}")`); await p.click('#more'); await p.click('text=Título, artista e tom original'); await p.fill('[aria-label="Título"]', to); await p.locator('#sheet details button').click(); assert.equal(await p.locator('#title').innerText(), to); await p.click('#navS'); };
-const [ca, a] = await join(true); await a.setInputFiles('#file', `${dir}/livro.pdf`); await a.waitForFunction(() => document.querySelectorAll('#list .row').length === 3, null, { timeout: 20_000 }); assert.equal(store.db.prepare(`SELECT count(*) n FROM jobs WHERE status = 'done'`).get()!.n, 1); await synced(a); ok('PDF lido pela fila do servidor e músicas enviadas');
-const [cb, b] = await join(false); await b.waitForFunction(() => document.querySelectorAll('#list .row').length === 3); ok('segundo aparelho recebe as músicas');
+const [ca, a] = await join(true); await a.setInputFiles('#file', `${dir}/livro.pdf`); await a.waitForFunction(rows(6)[0], 6, { timeout: 20_000 }); assert.equal(store.db.prepare(`SELECT count(*) n FROM jobs WHERE status = 'done'`).get()!.n, 1); await synced(a); ok('PDF lido pela fila do servidor e músicas enviadas');
+const [cb, b] = await join(false); await b.waitForFunction(...rows(6)); ok('segundo aparelho recebe as músicas');
 await ca.setOffline(true); await rename(a, 'Manhã de Quintal', 'Título do A'); await a.waitForFunction(() => /1 para enviar/.test(document.querySelector('#cloud')!.textContent!)); if (shots) await a.screenshot({ path: `${shots}/11-pendente.png` });
 await rename(b, 'Manhã de Quintal', 'Título do B'); await b.waitForTimeout(1700); await synced(b);
 await ca.setOffline(false); await a.waitForFunction(() => /mudaram em dois aparelhos/.test(document.querySelector('#cloud')!.textContent!)); await a.click('#cloud'); if (shots) await a.screenshot({ path: `${shots}/12-conflito.png` });

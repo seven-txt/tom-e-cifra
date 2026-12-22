@@ -1,6 +1,6 @@
 /** Teclado: aberturas (voicings) com inversão, mão esquerda/direita, dedos e condução de vozes entre acordes. */
 import { mod, parseChord, pc, toneNote, transposeChord, type Chord, type Note, type Tone } from './theory.ts';
-import { showChord, songKey, type KeyHint, type PlacedChord, type Song, type View, type VoicingSize } from './song.ts';
+import { findChord, showChord, songChords, songKey, withIds, type ChordRef, type KeyHint, type PlacedChord, type Song, type View, type VoicingSize } from './song.ts';
 
 export interface KeyNote { midi: number; note: Note; degree: number; finger: number }
 export interface KeyVoicing { inversion: number; left: KeyNote[]; right: KeyNote[] }
@@ -76,7 +76,6 @@ export function voiceLead(chords: Chord[], size: VoicingSize = 'full', fixed: (K
 }
 
 // ---------------------------------------------------------------- o teclado de uma música
-export interface ChordRef { section: number; line: number; chord: number }
 export interface KeyPart { ref: ChordRef; original: string; label: string; chosen: boolean; voicing: KeyVoicing }
 
 /**
@@ -85,19 +84,17 @@ export interface KeyPart { ref: ChordRef; original: string; label: string; chose
  */
 export function keyboardPart(song: Song, view: View): KeyPart[] {
   const key = songKey(song), found: { ref: ChordRef; c: PlacedChord; chord: Chord }[] = [];
-  song.sections.forEach((s, section) => s.lines.forEach((l, line) => l.chords.forEach((c, chord) => {
-    const p = parseChord(c.name); if (p) found.push({ ref: { section, line, chord }, c, chord: transposeChord(p, view.semis, key, view.prefer) });
+  withIds(song).sections.forEach(s => s.lines.forEach(l => l.chords.forEach(c => {
+    const p = parseChord(c.name); if (p) found.push({ ref: { sectionId: s.id!, lineId: l.id!, chordId: c.id! }, c, chord: transposeChord(p, view.semis, key, view.prefer) });
   })));
   const lead = voiceLead(found.map(f => f.chord), song.keyboard?.size, found.map(f => f.c.keys));
   return found.map((f, i) => ({ ref: f.ref, original: f.c.name, label: showChord(f.c.name, key, { ...view, capo: 0 }), chosen: !!f.c.keys, voicing: lead[i] }));
 }
 /** Guarda a escolha da pessoa num acorde, ou em todos os iguais. Devolve outra música; `null` volta ao automático. */
 export function chooseKeys(song: Song, ref: ChordRef, hint: KeyHint | null, everywhere = false): Song {
-  const next = structuredClone(song), name = next.sections[ref.section].lines[ref.line].chords[ref.chord].name;
-  next.sections.forEach((s, i) => s.lines.forEach((l, j) => l.chords.forEach((c, k) => {
-    if (everywhere ? c.name !== name : i !== ref.section || j !== ref.line || k !== ref.chord) return;
-    if (hint) c.keys = { ...hint }; else delete c.keys;
-  })));
+  const next = structuredClone(withIds(song)), chosen = findChord(next, ref);
+  if (!chosen) return song;
+  for (const c of everywhere ? songChords(next).filter(x => x.name === chosen.name) : [chosen]) if (hint) c.keys = { ...hint }; else delete c.keys;
   return next;
 }
 /** Inversão que já vem escrita na cifra pelo baixo: C = 0, C/E = 1, C/G = 2, C7/Bb = 3; `null` se o baixo não é do acorde. */

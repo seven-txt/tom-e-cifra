@@ -268,7 +268,7 @@ export function analyze(input: Float32Array, sampleRate: number): Analysis {
   const main = path.reduce((a, b) => (b.to - b.from > a.to - a.from ? b : a)), rank = judge(main.from, main.to);
   const chosen = rank.find(r => r.k === main.k)!, others = rank.filter(r => r.k !== main.k);
   const relativeOf = (k: number): number => KEYS.findIndex(q => q.mode !== KEYS[k].mode && q.tonic === mod(KEYS[k].tonic + (KEYS[k].mode === 'major' ? 9 : 3)));
-  const relativeDoubt = others[0].k === relativeOf(main.k) && others[0].p > 0.2;
+  const second = others[0] as (typeof others)[number] | undefined, relativeDoubt = !!second && second.k === relativeOf(main.k) && second.p > 0.2;
   const chords = segs.filter(g => g.s < STATES.length && g.to - g.from >= 4).map(g => ({
     from: g.from * SEC, to: g.to * SEC + (N - HOP) / FS / 2, name: chordName(transposeChord(CHORDS[g.s], 12, KEYS[keyAt(g.from)].key, 'auto') as Chord),
   })).map(c => ({ ...c, name: spell(c.name, KEYS[keyAt(Math.round(c.from / SEC))].key) }));
@@ -278,7 +278,7 @@ export function analyze(input: Float32Array, sampleRate: number): Analysis {
   else if (Math.abs(tune.cents) > 12) warnings.push(`Instrumento ${Math.abs(Math.round(tune.cents))} cents ${tune.cents > 0 ? 'acima' : 'abaixo'} de 440 Hz (já compensado).`);
   if (clipping > 0.002) warnings.push('O som estourou: afaste o microfone da caixa.');
   if (tonal < 0.25) warnings.push('Muito barulho em volta: a certeza cai.');
-  if (relativeDoubt) warnings.push(`${keyName(KEYS[main.k].key)} e ${keyName(KEYS[others[0].k].key)} usam as mesmas notas: confirme pelo acorde em que a música descansa.`);
+  if (relativeDoubt) warnings.push(`${keyName(KEYS[main.k].key)} e ${keyName(KEYS[second.k].key)} usam as mesmas notas: confirme pelo acorde em que a música descansa.`);
   if (path.length > 1) warnings.push('A música muda de tom.');
   const names = new Set(chords.map(c => c.name)).size, fit = fitOf(main), confidence = chosen.p * Math.min(1, tonal / 0.25) * Math.min(1, fit / 0.8) * (duration < 10 ? 0.7 : 1) * (names < 3 ? 0.6 : 1) * (ambiguous ? 0.6 : 1);
   if (fit < 0.65) warnings.push('Muitos acordes ouvidos não cabem no tom: trate como palpite.');

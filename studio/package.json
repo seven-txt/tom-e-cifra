@@ -14,6 +14,8 @@
     "bench:audio": "node bench/audio.ts",
     "bench:real": "node bench/real.ts",
     "glyphs": "node scripts/make-glyphs.ts",
+    "seed": "node scripts/make-seed.ts",
+    "smoke": "node scripts/smoke.ts",
     "build": "node scripts/build.ts",
     "start": "node server/main.ts"
   },

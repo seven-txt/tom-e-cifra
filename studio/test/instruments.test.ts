@@ -77,7 +77,7 @@ test('teclado: condução de vozes anda menos que tocar tudo na fundamental', ()
 });
 
 test('teclado na música: transpor e trocar a notação não tocam no original', () => {
-  const [song] = songsFromText('Tom: D\n\nD      A/C#   Bm7\nLinha de teste para tocar'), chosen = chooseKeys(song, { section: 0, line: 0, chord: 0 }, { inversion: 1 });
+  const [song] = songsFromText('Tom: D\n\nD      A/C#   Bm7\nLinha de teste para tocar'), first = { sectionId: 's1', lineId: 'l1', chordId: 'c1' }, chosen = chooseKeys(song, first, { inversion: 1 });
   assert.equal(song.sections[0].lines[0].chords[0].keys, undefined);          // devolve outra música
   const before = JSON.stringify(chosen), rh = (semis: number, notation: 'letters' | 'latin' = 'letters') => keyboardPart(chosen, { semis, notation }).map(p => [p.original, p.label, p.voicing.right.map(n => noteName(n.note, notation)).join(' ')]);
   assert.deepEqual(rh(0)[0], ['D', 'D', 'F# A D']);
@@ -87,7 +87,7 @@ test('teclado na música: transpor e trocar a notação não tocam no original',
   for (let s = -12; s <= 12; s++) { const p = keyboardPart(chosen, { semis: s }); assert.equal(p[0].voicing.inversion, 1); assert.ok(p[0].chosen); assert.deepEqual(p.map(x => x.original), ['D', 'A/C#', 'Bm7']); }
   assert.equal(JSON.stringify(chosen), before);
   assert.deepEqual(validateSong(JSON.parse(before)), chosen);                 // vai e volta pelo JSON
-  assert.equal(chooseKeys(chosen, { section: 0, line: 0, chord: 0 }, null).sections[0].lines[0].chords[0].keys, undefined);
+  assert.equal(chooseKeys(chosen, first, null).sections[0].lines[0].chords[0].keys, undefined);
   for (const keys of [{ inversion: 7 }, { size: 'enorme' }, 3]) { const bad = structuredClone(chosen) as never as { sections: { lines: { chords: { keys: unknown }[] }[] }[] }; bad.sections[0].lines[0].chords[0].keys = keys; assert.throws(() => validateSong(bad), /chords/); }
 });
 test('teclado: inversão escrita no baixo e abertura só com 3ª e 7ª', () => {
