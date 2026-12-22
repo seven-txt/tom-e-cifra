@@ -1,0 +1,52 @@
+# Estúdio de cifras
+
+Lê PDF e foto de cifra, transpõe sem errar a grafia, mostra violão e teclado, acha o tom de uma gravação e toca no palco. Um só núcleo em TypeScript, sem dependências, roda no navegador e no servidor.
+
+- **App:** `../estudio.html`, um arquivo só. Guarda as músicas no próprio aparelho. PDF.js e Tesseract são baixados do jsDelivr só quando você abre um PDF ou uma foto.
+- **Servidor (opcional):** só é obrigatório para reconhecer o *nome* da gravação, porque a chave do serviço não pode ficar no navegador.
+- **Como funciona, medições e limites:** [docs/ARQUITETURA.md](docs/ARQUITETURA.md)
+
+## Rodar
+
+Precisa de Node 22.18 ou mais novo.
+
+```sh
+npm ci
+npm run typecheck
+npm test              # 55 testes, uns 20 s
+npm run build         # gera ../estudio.html
+npm run bench:pdf     # tabela de leitura de PDF e foto
+npm run bench:audio   # tabela de tom, acordes e modulação
+npm start             # API em http://127.0.0.1:8787
+```
+
+`npm run test:app` abre o app num Chrome simulando um celular e usa cada tela. Precisa do Playwright com Chromium instalado à parte.
+
+## Variáveis do servidor
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `PORT`, `HOST` | `8787`, `127.0.0.1` | Endereço. Fora de `localhost`, `API_TOKEN` é obrigatório. |
+| `DATA_DIR` | `./data` | Banco SQLite e arquivos temporários. |
+| `API_TOKEN` | vazio | Exigido em `Authorization: Bearer …`. |
+| `ALLOWED_ORIGINS` | vazio | Sites que podem chamar a API, separados por vírgula. |
+| `ACRCLOUD_HOST`, `ACRCLOUD_KEY`, `ACRCLOUD_SECRET` | vazio | Primeiro serviço de identificação. |
+| `AUDD_TOKEN` | vazio | Segundo serviço, ou o único. |
+| `IDENTIFY_DAILY_BUDGET` | `200` | Teto diário de chamadas pagas. Zera quando o servidor reinicia. |
+
+## Por onde auditar
+
+| Pasta | O que tem |
+|---|---|
+| `core/theory.ts` | Notas, acordes, tons, transposição, campo harmônico |
+| `core/guitar.ts`, `core/keyboard.ts` | Desenhos, pestana, capotraste, afinação; inversões e condução de vozes |
+| `core/layout.ts` | De texto com coordenadas para música: colunas, seções, acorde na sílaba |
+| `core/image.ts`, `core/glyphs.ts` | Endireitar e limpar a foto; leitor próprio de cifras |
+| `core/audio.ts` | Afinação, tom, acordes e modulação |
+| `core/song.ts` | Modelo JSON, validação, ChordPro |
+| `pipeline/` | Junta PDF.js e Tesseract ao núcleo |
+| `server/` | API, fila, worker, AudD e ACRCloud |
+| `app/` | Telas |
+| `test/`, `bench/` | Testes e medições. Todas as letras são inventadas. |
+
+`core/glyph-templates.ts` é gerado por `npm run glyphs`, que usa as fontes instaladas na máquina.

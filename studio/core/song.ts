@@ -1,0 +1,156 @@
+/** Modelo único da música. PDF com texto, foto, texto colado e ChordPro viram todos isto. */
+import {
+  chordName, keyFromChords, keyName, note, noteName, parseChord, parseKey, transposeChord, transposeKey,
+  type Accidental, type Chord, type Key, type Notation,
+} from './theory.ts';
+
+export interface PlacedChord {
+  at: number;                 // índice do caractere da letra sobre o qual o acorde cai (é o que segura a sílaba)
+  name: string;               // cifra original, sempre em letras e no tom original
+  confidence: number;         // 0..1; PDF com texto = 1
+  suspect?: boolean;          // o OCR ficou em dúvida: a tela destaca para a pessoa conferir
+  raw?: string;               // o que o OCR leu, quando foi corrigido
+  options?: string[];         // outras leituras prováveis, para corrigir com um toque
+  approx?: boolean;           // o papel não dizia a sílaba (acorde sobre notas de melodia, por exemplo)
+}
+export type SongLine =
+  | { kind: 'lyric'; text: string; chords: PlacedChord[]; melody?: string[] }
+  | { kind: 'chords'; text: ''; chords: PlacedChord[]; melody?: string[] }
+  | { kind: 'verbatim'; text: string; chords: PlacedChord[] };           // tablatura e afins: não se transpõe
+export interface Section { name: string; lines: SongLine[] }
+export interface Song {
+  version: 1;
+  title: string;
+  artist: string;
+  key: string;                // 'D', 'F#m'
+  keySource: 'written' | 'estimated' | 'user';
+  keyConfidence: number;
+  capo: number;
+  source: { type: 'pdf-text' | 'ocr' | 'text' | 'chordpro'; pages: number[] };
+  sections: Section[];
+  warnings: string[];
+}
+
+export const songChords = (s: Song): PlacedChord[] => s.sections.flatMap(x => x.lines.flatMap(l => l.chords));
+export const parsedChords = (s: Song): Chord[] => songChords(s).flatMap(c => parseChord(c.name) ?? []);
+export function songKey(s: Song): Key { return parseKey(s.key) ?? { tonic: note('C'), mode: 'major' }; }
+
+/** Preenche o tom: o escrito vale se combinar com os acordes; senão estima e avisa. */
+export function settleKey(s: Song, written: string | null): void {
+  const guesses = keyFromChords(parsedChords(s)), w = written ? parseKey(written) : null;
+  if (w) {
+    s.key = keyName(w); s.keySource = 'written'; s.keyConfidence = 1;
+    const rank = guesses.findIndex(g => keyName(transposeKey(g.key, 0)) === s.key || keyName(g.key) === s.key);
+    if (guesses.length && rank > 5) s.warnings.push(`O tom escrito (${s.key}) não combina com os acordes, que parecem ${keyName(guesses[0].key)}.`);
+  } else if (guesses.length) {
+    s.key = keyName(guesses[0].key); s.keySource = 'estimated'; s.keyConfidence = guesses[0].confidence;
+  }
+}
+
+export interface View { semis: number; capo?: number; prefer?: Accidental; notation?: Notation }
+/** Cifra pronta para mostrar. Com capo, mostra a forma que a mão faz (o som continua `semis` acima do original). */
+export function showChord(name: string, key: Key, v: View): string {
+  const c = parseChord(name);
+  return c ? chordName(transposeChord(c, v.semis - (v.capo ?? 0), key, v.prefer), v.notation) : name;
+}
+export const showKey = (s: Song, v: View): string => keyName(transposeKey(songKey(s), v.semis, v.prefer), v.notation);
+
+/** Monta "linha de acordes" em cima de "linha de letra". Se dois acordes colidem, abre espaço na letra, não na cifra. */
+export function stack(line: SongLine, label: (c: PlacedChord) => string): { chords: string; text: string } {
+  let top = '', text = '', used = 0;
+  for (const c of [...line.chords].sort((a, b) => a.at - b.at)) {
+    const at = Math.max(c.at, used);
+    text += line.text.slice(used, at); used = at;
+    text = text.padEnd(at + (text.length - Math.min(text.length, at)), ' ');
+    const need = top ? top.length + 1 : 0;
+    if (text.length < need) {
+      const inWord = /\S$/.test(text) && /^\S/.test(line.text.slice(used));
+      text += (inWord ? '-' : ' ').repeat(need - text.length);
+    }
+    top = top.padEnd(text.length) + label(c);
+  }
+  return { chords: top, text: (text + line.text.slice(used)).trimEnd() };
+}
+export function toText(s: Song, v: View = { semis: 0 }): string {
+  const key = songKey(s), out = [s.title, s.artist, `Tom: ${showKey(s, v)}${v.capo ? ` (capo ${v.capo})` : ''}`].filter(Boolean);
+  for (const sec of s.sections) {
+    out.push('', ...(sec.name ? [`[${sec.name}]`] : []));
+    for (const l of sec.lines) {
+      const r = stack(l, c => showChord(c.name, key, v));
+      if (r.chords) out.push(r.chords);
+      if (r.text) out.push(r.text);
+    }
+  }
+  return out.join('\n');
+}
+export function toChordPro(s: Song, v: View = { semis: 0 }): string {
+  const key = songKey(s), out = [`{title: ${s.title}}`, ...(s.artist ? [`{artist: ${s.artist}}`] : []), `{key: ${showKey(s, { ...v, notation: 'letters' })}}`];
+  if (v.capo) out.push(`{capo: ${v.capo}}`);
+  for (const sec of s.sections) {
+    out.push('', `{comment: ${sec.name || 'Música'}}`);
+    for (const l of sec.lines) {
+      if (l.kind === 'verbatim') { out.push(l.text); continue; }
+      let r = '', used = 0;
+      for (const c of [...l.chords].sort((a, b) => a.at - b.at)) {
+        r += l.text.slice(used, c.at).padEnd(c.at - used); used = Math.max(used, c.at);
+        r += `[${showChord(c.name, key, { ...v, notation: 'letters' })}]`;
+      }
+      out.push(r + l.text.slice(used));
+    }
+  }
+  return out.join('\n');
+}
+
+/** Confere um JSON vindo de fora (arquivo, servidor) antes de confiar nele. Lança erro dizendo onde está o problema. */
+export function validateSong(x: unknown): Song {
+  const bad = (where: string): never => { throw new Error(`música inválida: ${where}`); };
+  const s = x as Song;
+  if (!s || typeof s !== 'object' || s.version !== 1) return bad('version');
+  for (const k of ['title', 'artist', 'key'] as const) if (typeof s[k] !== 'string' || s[k].length > 300) bad(k);
+  if (!parseKey(s.key)) bad('key');
+  if (!Number.isInteger(s.capo) || s.capo < 0 || s.capo > 11) bad('capo');
+  if (!s.source || !Array.isArray(s.source.pages)) bad('source');
+  if (!Array.isArray(s.warnings)) bad('warnings');
+  if (!Array.isArray(s.sections) || s.sections.length > 500) bad('sections');
+  s.sections.forEach((sec, i) => {
+    if (typeof sec?.name !== 'string' || !Array.isArray(sec.lines) || sec.lines.length > 5000) bad(`sections[${i}]`);
+    sec.lines.forEach((l, j) => {
+      const at = `sections[${i}].lines[${j}]`;
+      if (!['lyric', 'chords', 'verbatim'].includes(l?.kind) || typeof l.text !== 'string' || !Array.isArray(l.chords)) bad(at);
+      for (const c of l.chords) if (!Number.isInteger(c?.at) || c.at < 0 || c.at > 2000 || !parseChord(c.name)) bad(`${at}.chords`);
+    });
+  });
+  return s;
+}
+/** Frequência de cada acorde, para a barra "acordes da música". */
+export function usedChords(s: Song): string[] {
+  const n = new Map<string, number>();
+  for (const c of songChords(s)) n.set(c.name, (n.get(c.name) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+}
+export { noteName };
+
+/** Troca a letra de uma linha mantendo cada acorde na sua sílaba: só anda o que está depois do trecho alterado. */
+export function retext(line: SongLine, text: string): SongLine {
+  const old = line.text;
+  let a = 0, b = 0;
+  while (a < old.length && a < text.length && old[a] === text[a]) a++;
+  while (b < old.length - a && b < text.length - a && old[old.length - 1 - b] === text[text.length - 1 - b]) b++;
+  const move = (at: number): number => (at <= a ? at : at >= old.length - b ? at + text.length - old.length : Math.min(at, Math.max(a, text.length - b)));
+  const chords = line.chords.map(c => ({ ...c, at: move(c.at) }));
+  return line.kind === 'verbatim' ? { ...line, text } : text ? { kind: 'lyric', text, chords, ...(line.melody ? { melody: line.melody } : {}) } : { kind: 'chords', text: '', chords };
+}
+/** Pedaços para a tela: cada palavra é inteira (não quebra no meio) e cada pedaço começa sob o seu acorde. */
+export interface Piece { chord: PlacedChord | null; text: string }
+export function words(line: SongLine): Piece[][] {
+  const chords = [...line.chords].sort((x, y) => x.at - y.at), out: Piece[][] = [];
+  const end = Math.max(line.text.length, ...chords.map(c => c.at + 1)), text = line.text.padEnd(end);
+  for (const m of text.matchAll(/\S+\s*|\s+/g)) {
+    const from = m.index, to = from + m[0].length, inside = chords.filter(c => c.at >= from && c.at < to), word: Piece[] = [];
+    let p = from;
+    if (!inside.length || inside[0].at > from) { const e = inside[0]?.at ?? to; word.push({ chord: null, text: text.slice(p, e) }); p = e; }
+    inside.forEach((c, i) => { const e = inside[i + 1]?.at ?? to; word.push({ chord: c, text: text.slice(p, e) }); p = e; });
+    out.push(word);
+  }
+  return out;
+}
