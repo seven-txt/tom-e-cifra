@@ -1,14 +1,14 @@
-/** Motores no navegador: PDF.js, Tesseract e o worker de contas. O que é grande só é baixado quando precisa. */
+/** Motores no navegador: PDF.js, Tesseract e o worker de contas. O que é grande só é descompactado quando precisa. */
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createWorker } from 'tesseract.js';
 import type { Analysis } from '../core/audio.ts';
 import { toGray, type Gray, type Prepared } from '../core/image.ts';
 import type { Env } from '../pipeline/import.ts';
 import type { OcrEngine } from '../pipeline/ocr.ts';
+import { asset, can, Missing, packed, scriptUrl } from './assets.ts';
 import type { Ask } from './heavy.ts';
 
 declare const __HEAVY__: string;                 // código do worker, embutido pelo build
-declare const __CDN__: { pdf: string; pdfWorkerHash: string; tesseract: string; core: string; lang: string };
 
 const blobUrl = (code: string): string => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
 let heavy: Worker | null = null, seq = 0;
@@ -24,11 +24,18 @@ function ask<T>(m: Distribute<Ask>): Promise<T> {
 }
 export const analyzeAudio = (samples: Float32Array, rate: number): Promise<Analysis> => ask({ kind: 'analyze', samples, rate });
 
+/** O PDF.js pede fontes e decodificadores (JBIG2 e JPEG 2000, comuns em escaneados) por aqui, e não por endereço. */
+class LocalFiles {
+  async fetch({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> {
+    if (kind === 'cMapUrl') throw new Error(`Este PDF usa codificação asiática (${filename}), que esta versão não lê.`);
+    return asset(filename);
+  }
+}
 let pdfReady: Promise<void> | null = null;
 export async function openPdf(data: ArrayBuffer): Promise<pdfjs.PDFDocumentProxy> {
-  await (pdfReady ??= fetch(`${__CDN__.pdf}/legacy/build/pdf.worker.min.mjs`, { integrity: __CDN__.pdfWorkerHash }).then(async r => { pdfjs.GlobalWorkerOptions.workerSrc = blobUrl(await r.text()); })
-    .catch(() => { pdfReady = null; throw new Error('Sem internet para baixar o leitor de PDF (só na primeira vez).'); }));
-  return pdfjs.getDocument({ data: new Uint8Array(data), verbosity: 0, isEvalSupported: false, standardFontDataUrl: `${__CDN__.pdf}/standard_fonts/`, cMapUrl: `${__CDN__.pdf}/cmaps/` } as Parameters<typeof pdfjs.getDocument>[0]).promise;
+  await (pdfReady ??= scriptUrl('pdf.worker.js').then(u => { pdfjs.GlobalWorkerOptions.workerSrc = u; }).catch((e: unknown) => { pdfReady = null; throw e; }));
+  // os três endereços só precisam existir: com useWorkerFetch desligado, quem responde é LocalFiles
+  return pdfjs.getDocument({ data: new Uint8Array(data), verbosity: 0, isEvalSupported: false, useWorkerFetch: false, BinaryDataFactory: LocalFiles, standardFontDataUrl: 'local/', cMapUrl: 'local/', wasmUrl: 'local/' } as Parameters<typeof pdfjs.getDocument>[0]).promise;
 }
 function canvas(w: number, h: number): CanvasRenderingContext2D {
   const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h);
@@ -41,6 +48,18 @@ export async function openPhoto(f: Blob): Promise<Gray> {
   x.drawImage(b, 0, 0, x.canvas.width, x.canvas.height); b.close();
   return gray(x);
 }
+// módulo WebAssembly mínimo com uma instrução SIMD: o motor embutido precisa dela
+const SIMD = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
+async function startOcr(): Promise<OcrEngine> {
+  if (!can('photo')) throw new Missing('leitor de foto');
+  if (!WebAssembly.validate(SIMD)) throw new Error('Este aparelho é antigo demais para ler foto. PDF com texto e cifra colada funcionam.');
+  // motor e worker num arquivo só: aberto direto do disco (file://), um worker não consegue ler outro endereço blob
+  const code = await Promise.all([asset('ocr.core.js'), asset('ocr.worker.js')]), workerPath = URL.createObjectURL(new Blob([code[0], '\n;', code[1]], { type: 'text/javascript' }));
+  // o Tesseract soma "/por.traineddata.gz" ao endereço; depois de '#' isso é ignorado na leitura
+  const start = createWorker('por', 1, { workerPath, workerBlobURL: false, corePath: 'embutido.js', langPath: `data:application/octet-stream;base64,${packed('por.traineddata')}#`, gzip: true, cacheMethod: 'none' });
+  // falha dentro do worker às vezes não volta como erro: sem este prazo a tela esperaria para sempre
+  return await Promise.race([start, new Promise<never>((_, no) => setTimeout(() => no(new Error('O leitor de foto não abriu neste aparelho.')), 45_000))]) as unknown as OcrEngine;
+}
 let ocr: Promise<OcrEngine> | null = null;
 export const env: Env = {
   async drawPage(page, longSide) {
@@ -48,10 +67,16 @@ export const env: Env = {
     await page.render({ canvas: x.canvas, canvasContext: x, viewport }).promise;
     return gray(x);
   },
-  ocr: () => (ocr ??= createWorker('por', 1, { workerPath: __CDN__.tesseract, corePath: __CDN__.core, langPath: __CDN__.lang, gzip: true })
-    .catch(() => { ocr = null; throw new Error('Sem internet para baixar o leitor de fotos (só na primeira vez).'); }) as unknown as Promise<OcrEngine>),
+  ocr: () => (ocr ??= startOcr().catch((e: unknown) => { ocr = null; throw e; })),
   prepare: (image): Promise<Prepared> => ask({ kind: 'prepare', image }),
 };
+
+/** Página de PDF como imagem, para guardar a folha que o leitor recusou. */
+export async function pagePicture(doc: pdfjs.PDFDocumentProxy, n: number): Promise<Blob> {
+  const page = await doc.getPage(n), v = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: 1600 / Math.max(v.width, v.height) }), x = canvas(viewport.width, viewport.height);
+  await page.render({ canvas: x.canvas, canvasContext: x, viewport }).promise;
+  return new Promise((ok, no) => x.canvas.toBlob(b => (b ? ok(b) : no(new Error('Não consegui guardar a página.'))), 'image/jpeg', 0.85));
+}
 
 // ---------------------------------------------------------------- som
 let ac: AudioContext | null = null;

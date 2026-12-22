@@ -5,6 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0C0E12">
+<!-- Nenhum código vem de fora: o navegador recusa script que não esteja nesta página. connect-src só abre https para o servidor que a pessoa configurar. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; font-src blob: data:; connect-src 'self' blob: data: https: http://localhost:* http://127.0.0.1:*; form-action 'none'; base-uri 'none'">
 <title>Galo Mago · Estúdio</title>
 <style>/*CSS*/</style>
 </head>
@@ -17,19 +19,22 @@
     <button id="paste" type="button">Colar cifra</button>
   </div>
   <div id="busy" class="card" hidden><p id="busyT" aria-live="polite"></p><progress id="busyP" max="1" value="0"></progress><button id="stopB" type="button">Parar</button></div>
+  <div id="lost" hidden></div>
+  <button id="cloud" type="button" class="link" hidden></button>
   <input id="q" type="search" placeholder="Procurar música" aria-label="Procurar música">
   <div id="list"></div>
+  <p id="offline" class="tip" role="status"></p>
 </main>
 
 <main id="song" hidden>
   <div class="top"><button id="back" type="button">‹ Músicas</button><button id="undoB" type="button" hidden>Desfazer</button><button id="editB" type="button">Editar</button><button id="more" type="button">Opções</button></div>
   <h1 id="title"></h1><p id="artist" class="tip"></p>
-  <div class="tone"><button id="down" type="button" aria-label="Descer meio tom">−</button><button id="keyNow" type="button" aria-label="Voltar ao tom original"></button><button id="up" type="button" aria-label="Subir meio tom">+</button><span id="keyInfo"></span></div>
+  <div id="toneBox" class="tone"><button id="down" type="button" aria-label="Descer meio tom">−</button><button id="keyNow" type="button" aria-label="Voltar ao tom original"></button><button id="up" type="button" aria-label="Subir meio tom">+</button><span id="keyInfo"></span></div>
   <div class="bar"><button id="ins" type="button"></button><span id="capoBox"><button id="capo" type="button"></button></span><button id="stageB" type="button" class="main">Modo palco</button></div>
   <div id="warn" hidden></div>
   <p id="tip" class="tip" hidden>Toque numa letra para pôr um acorde em cima dela. Toque num acorde para corrigir. Use ✎ para mudar a letra.</p>
   <div id="used"></div>
-  <details><summary>Campo harmônico</summary><div id="field" class="field"></div></details>
+  <details id="fieldBox"><summary>Campo harmônico</summary><div id="field" class="field"></div></details>
   <div id="body" class="cifra"></div>
 </main>
 
@@ -46,12 +51,13 @@
   <div class="acts"><label class="btn" for="sound">Abrir gravação</label><input id="sound" type="file" accept="audio/*,video/mp4" class="vh"><button id="ident" type="button">Que música é essa?</button></div>
   <p id="who" class="tip" aria-live="polite"></p>
   <div id="heard" aria-live="polite"></div>
-  <button id="server" type="button" class="link">Configurar o reconhecimento da gravação</button>
+  <button id="server" type="button" class="link">Configurar o servidor</button>
 </main>
 
 <nav id="nav"><button id="navS" type="button">Músicas</button><button id="navL" type="button">Ouvir</button></nav>
 <div id="veil" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
+<!--ASSETS-->
 <script>/*JS*/</script>
 </body>
 </html>

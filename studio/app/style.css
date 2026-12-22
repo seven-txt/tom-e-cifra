@@ -94,3 +94,11 @@ body.stage{max-width:none;padding:0;background:#000}
 #stageBody h3{color:#7fd1ff}
 .tail{height:60vh}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+#lost{border-left:4px solid var(--rd);padding:2px 12px;margin:10px 0}
+.paper{display:block;width:calc(100% * var(--zoom,1));background:#fff}
+#stageBody .paper{filter:invert(1) contrast(1.3)}
+.peek{max-height:38dvh;overflow:auto;border-radius:10px;background:#fff}.peek img{display:block;width:140%}
+.maybe{font-size:44px;font-weight:800;line-height:1.1;color:var(--ac);text-align:center}
+.inv.here{outline:3px solid var(--ac);outline-offset:3px;border-radius:6px}.how{padding:4px}
+.check{display:flex;gap:12px;align-items:center;min-height:46px}.check input{width:24px;height:24px;min-height:0;flex:none;margin:0;accent-color:var(--ac)}
+#sheet>.btn,#sheet>button{width:100%;margin:6px 0}

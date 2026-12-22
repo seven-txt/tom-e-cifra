@@ -9,7 +9,7 @@ const { env } = process, port = Number(env.PORT ?? 8787), host = env.HOST ?? '12
 if (host !== '127.0.0.1' && host !== 'localhost' && !env.API_TOKEN) { console.error('Defina API_TOKEN antes de abrir o servidor para a rede.'); process.exit(1); }
 
 const store = new Store(dir), providers = providersFromEnv(env);
-const api = createApi({ store, token: env.API_TOKEN, origins: env.ALLOWED_ORIGINS?.split(','), identify: createIdentifier(providers, { dailyBudget: Number(env.IDENTIFY_DAILY_BUDGET ?? 200) }) });
+const api = createApi({ store, token: env.API_TOKEN, origins: env.ALLOWED_ORIGINS?.split(','), identify: createIdentifier(providers, store, { dailyBudget: Number(env.IDENTIFY_DAILY_BUDGET ?? 200) }) });
 let worker: ChildProcess | null = null, closing = false, wait = 500;
 const hire = (): void => {
   worker = fork(fileURLToPath(new URL('./worker.ts', import.meta.url)), { env: { ...env, DATA_DIR: dir } });
@@ -19,4 +19,13 @@ const hire = (): void => {
 hire();
 const sweep = setInterval(() => store.purge(24 * 3600_000), 3600_000);
 api.listen(port, host, () => console.log(`studio em http://${host}:${port} · identificação: ${providers.map(p => p.name).join(' → ') || 'desligada (sem chave)'}`));
-for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { closing = true; clearInterval(sweep); worker?.kill('SIGTERM'); api.close(() => { store.close(); process.exit(0); }); api.closeAllConnections(); });
+for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { 
+  if (closing) return;
+  closing = true; clearInterval(sweep);
+  const gone = new Promise<void>(ok => { if (!worker || worker.exitCode !== null) ok(); else worker.once('exit', () => ok()); });
+  worker?.kill('SIGTERM');                                             // o worker devolve o trabalho à fila antes de sair
+  api.close(); api.closeIdleConnections();
+  // espera a identificação em curso (até 6 s por serviço) para gravar o resultado que já foi pago
+  setTimeout(() => api.closeAllConnections(), 13_000).unref();
+  void Promise.all([gone, new Promise<void>(ok => api.once('close', () => ok()))]).then(() => { store.close(); process.exit(0); });
+});

@@ -1,14 +1,18 @@
 /** npm run test:app — abre estudio.html num celular simulado e usa como uma pessoa usaria. Precisa do Playwright com Chromium. */
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createCanvas } from '@napi-rs/canvas';
-import { damage, makePdf, song } from '../bench/sheets.ts';
+import { damage, makePdf, song, type Damage } from '../bench/sheets.ts';
+import { createApi } from '../server/api.ts';
+import { createIdentifier } from '../server/identify.ts';
+import { Store } from '../server/store.ts';
+import { runWorker } from '../server/worker.ts';
 import { drawPage, openPdf } from '../pipeline/node.ts';
 import { writeWav } from '../server/wav.ts';
 
@@ -18,18 +22,24 @@ const SR = 22050, prog = [[55, 59, 62], [50, 54, 57], [52, 55, 59], [48, 52, 55]
 for (let i = 0; i < x.length; i++) for (const m of prog[Math.floor(i / SR / 1.5) % 4]) for (let q = 1; q < 5; q++) x[i] += 0.06 / q * Math.sin(2 * Math.PI * 440 * 2 ** ((m + 12 - 69) / 12) * q * i / SR);
 writeFileSync(`${dir}/som.wav`, writeWav(x, SR));
 writeFileSync(`${dir}/livro.pdf`, await makePdf([song(0), song(1), song(2)]));
-const g = damage(await drawPage(await (await openPdf(await makePdf([song(2)]))).getPage(1), 2000), { rotate: 4, noise: 8, table: true, seed: 3 }), c = createCanvas(g.w, g.h), ctx = c.getContext('2d'), im = ctx.createImageData(g.w, g.h);
-g.d.forEach((v, k) => im.data.set([v, v, v, 255], k * 4)); ctx.putImageData(im, 0, 0); writeFileSync(`${dir}/foto.jpg`, c.toBuffer('image/jpeg'));
+async function photo(name: string, i: number, d: Damage): Promise<void> {
+  const g = damage(await drawPage(await (await openPdf(await makePdf([song(i)]))).getPage(1), 2000), d), c = createCanvas(g.w, g.h), ctx = c.getContext('2d'), im = ctx.createImageData(g.w, g.h);
+  g.d.forEach((v, k) => im.data.set([v, v, v, 255], k * 4)); ctx.putImageData(im, 0, 0); writeFileSync(`${dir}/${name}.jpg`, c.toBuffer('image/jpeg'));
+}
+await photo('foto', 2, { rotate: 4, noise: 8, table: true, seed: 3 }); await photo('amassada', 1, { crumple: 2.5, shadow: 0.4, rotate: 4, noise: 10, blur: 1, seed: 12 });
 
-const server = createServer((q, r) => { r.setHeader('content-type', 'text/html'); createReadStream(path.join(root, path.basename(q.url!.split('?')[0]) || 'estudio.html')).on('error', () => r.writeHead(404).end()).pipe(r); });
-await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok));
-const browser = await pw.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${dir}/som.wav`] });
-const context = await browser.newContext({ ...pw.devices['Pixel 7'], permissions: ['microphone'] });
-// o CDN responde com os mesmos arquivos de node_modules, na versão travada
-await context.route('https://cdn.jsdelivr.net/npm/**', (r: any) => {
-  const p = new URL(r.request().url()).pathname.replace(/^\/npm\//, '').replace(/^(@[^/]+\/[^/@]+|[^/@]+)@[^/]+/, '$1'), f = path.resolve(import.meta.dirname, '../node_modules', p);
-  return existsSync(f) ? r.fulfill({ body: readFileSync(f), headers: { 'access-control-allow-origin': '*', 'content-type': f.endsWith('js') ? 'text/javascript' : 'application/octet-stream' } }) : r.fulfill({ status: 404 });
+// /furada/ entrega a mesma página sem o motor de OCR, como um download que veio incompleto
+const server = createServer((q, r) => {
+  const p = q.url!.split('?')[0], f = path.join(root, path.basename(p));
+  if (!/\/estudio(-sw\.js|\.html)$/.test(p) || !existsSync(f)) { r.writeHead(404).end(); return; }
+  const body = readFileSync(f, 'utf8');
+  r.setHeader('content-type', p.endsWith('js') ? 'text/javascript' : 'text/html'); r.end(p.startsWith('/furada/') ? body.replace(/<script type="text\/plain" data-asset="ocr\.core\.js"[^>]*>[^<]*<\/script>/, '') : body);
 });
+await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok));
+const home = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+const browser = await pw.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${dir}/som.wav`] });
+const phone = async (): Promise<any> => { const c = await browser.newContext({ ...pw.devices['Pixel 7'], permissions: ['microphone'] }); c.on('request', (q: any) => { const u = q.url(); if (/^(https?|wss?):/.test(u) && !u.startsWith('http://127.0.0.1:')) outside.push(u); }); return c; };
+const outside: string[] = [], context = await phone();
 const page = await context.newPage(), errors: string[] = []; page.setDefaultTimeout(8000);
 page.on('pageerror', (e: Error) => errors.push(e.message));
 page.on('console', (m: any) => { if (m.type() === 'error' && !/Estimating resolution|Detected \d+ diacritics/.test(m.text())) errors.push(m.text()); });
@@ -37,13 +47,17 @@ const shot = async (n: string): Promise<void> => { if (shots) await page.screens
 const text = (q: string): Promise<string> => page.locator(q).innerText();
 const ok = (n: string): void => console.log('ok', n);
 
-await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/estudio.html`);
+await page.goto(`${home}/estudio.html`);
+await page.waitForFunction(() => /Abre sem internet/.test(document.querySelector('#offline')!.textContent!));
+await context.setOffline(true);                                        // primeira abertura, nada usado ainda: daqui em diante não há rede
 await page.setInputFiles('#file', `${dir}/livro.pdf`);
 await page.waitForFunction(() => document.querySelectorAll('#list .row').length === 3); await shot('1-lista'); ok('PDF com 3 músicas');
 
 await page.click('text=Manhã de Quintal'); assert.equal(await text('#keyNow'), 'D');
 await page.click('#up'); assert.equal(await text('#keyNow'), 'Eb');
 assert.match(await text('#body'), /Bb\/D/); await shot('2-musica-teclado'); ok('transpõe com grafia certa');
+await page.locator('#body .p b[role=button]').first().click(); await page.locator('#sheet .inv').nth(2).locator('.bar button').first().click();
+await page.click('#up'); await page.locator('#body .p b[role=button]').first().click(); assert.match(await text('#sheet .inv.here'), /2ª inversão[\s\S]*Escolhida/); assert.equal(await text('#sheet h2'), 'E'); await shot('2b-inversao'); await page.click('#sheet header button'); await page.click('#down'); ok('inversão escolhida acompanha a transposição');
 await page.locator('#body .p b[role=button]').nth(4).click(); assert.equal(await text('#sheet h2'), 'Eb/G'); assert.ok(await page.locator('#sheet .piano').count() >= 3); await shot('3-acorde-teclado');
 await page.locator('#sheet .piano .on').first().dispatchEvent('pointerdown'); await page.click('#sheet header button');
 await page.click('#ins'); await page.click('#capo'); await shot('4-capo'); await page.locator('#sheet .row').first().click(); assert.match(await text('#capo'), /Capo \dª/);
@@ -66,11 +80,43 @@ assert.ok(await page.evaluate(() => document.querySelector('#stageBody')!.scroll
 await page.click('#navS'); await page.setInputFiles('#photo', `${dir}/foto.jpg`); await page.waitForSelector('#song:not([hidden])', { timeout: 90_000 });
 assert.match(await text('#body'), /violeiro/); const n = await page.locator('#body .p b[role=button]').count(); assert.ok(n >= 19, `${n} acordes`); await shot('8-foto'); ok(`foto torta vira cifra editável (${n} de 21 acordes)`);
 
+await page.click('#navS'); await page.setInputFiles('#photo', `${dir}/amassada.jpg`); await page.waitForSelector('#sheet h2:has-text("Não li esta folha")', { timeout: 90_000 }); await shot('8b-recusada');
+await page.click('text=Guardar a folha e tocar por ela'); await page.waitForSelector('#body img.paper'); await page.click('#stageB'); await page.waitForSelector('#stageBody img.paper'); await page.click('#roll'); await page.waitForTimeout(1500);
+assert.ok(await page.evaluate(() => document.querySelector('#stageBody')!.scrollTop) > 1); await shot('8c-palco-folha'); await page.click('#stOut');
+await page.click('text=Digitar olhando a foto'); await page.fill('#sheet textarea', 'G     D\nLinha digitada'); await shot('8d-digitar'); await page.click('#sheet button:text-is("Pronto")'); assert.match(await text('#body'), /digitada/); ok('folha amassada é recusada, toca pela imagem e pode ser digitada');
+
 await page.click('#navL'); await page.setInputFiles('#sound', `${dir}/som.wav`); await page.waitForSelector('.bigkey'); assert.equal(await text('.bigkey'), 'G'); ok('tom de uma gravação');
 await page.click('#mic'); await page.waitForTimeout(500); await page.waitForSelector('.bigkey', { timeout: 40_000 }); assert.equal(await text('.bigkey'), 'G'); await shot('9-ouvir'); await page.click('#mic'); ok('tom pelo microfone');
-await page.click('#ident'); assert.match(await text('#sheet'), /AudD/); await page.click('#sheet header button');
+await page.click('#ident'); assert.match(await text('#sheet'), /AudD/); await shot('9b-servidor'); await page.click('#sheet header button');
 
-await page.reload(); await page.waitForFunction(() => document.querySelectorAll('#list .row').length >= 3); await page.click('text=Manhã de Quintal'); assert.match(await text('#body'), /linda/); assert.equal(await text('#keyNow'), 'Eb'); ok('tudo salvo depois de recarregar');
+await page.reload(); await page.waitForFunction(() => document.querySelectorAll('#list .row').length >= 3); await page.click('text=Manhã de Quintal'); assert.match(await text('#body'), /linda/); assert.equal(await text('#keyNow'), 'Eb'); ok('sem internet: recarrega e tudo continua lá');
 const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(wide <= 0, `sobra ${wide}px na largura`);
-assert.deepEqual(errors, []); ok('nenhum erro no console');
+assert.equal(errors.length, 0, errors.join()); ok('nenhum erro no console');
+await context.close();
+
+// ---------------- cópia incompleta
+const holed = await phone(), broken = await holed.newPage(); broken.setDefaultTimeout(8000); await broken.goto(`${home}/furada/estudio.html`);
+assert.match(await broken.locator('#lost').innerText(), /ler foto, ler PDF escaneado/); if (shots) await broken.screenshot({ path: `${shots}/10-incompleta.png` });
+await broken.setInputFiles('#file', `${dir}/livro.pdf`); await broken.waitForFunction(() => document.querySelectorAll('#list .row').length === 3);
+await broken.setInputFiles('#photo', `${dir}/foto.jpg`); await broken.waitForFunction(() => /Falta uma peça/.test(document.querySelector('#toast')!.textContent!)); await holed.close(); ok('peça faltando: avisa, desliga só a foto e o resto funciona');
+
+// ---------------- servidor de verdade, dois aparelhos
+const store = new Store(`${dir}/dados`), stop = new AbortController(), work = runWorker(store, stop.signal, 50), api = createApi({ store, token: 'senha', origins: [home], identify: createIdentifier([], store) });
+await new Promise<void>(k => api.listen(0, '127.0.0.1', k)); const cloud = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+const join = async (read: boolean): Promise<[any, any]> => {
+  const c = await phone(), p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e: Error) => errors.push(e.message)); await p.goto(`${home}/estudio.html`); await p.click('#navL'); await p.click('#server');
+  await p.fill('[aria-label="Endereço do servidor"]', cloud); await p.fill('[aria-label="Senha do servidor"]', 'errada'); await p.click('#sheet button:text-is("Salvar")'); await p.waitForFunction(() => /senha do servidor errada/.test(document.querySelector('#toast')!.textContent!));
+  await p.fill('[aria-label="Senha do servidor"]', 'senha'); await p.locator('#sheet .check').first().click(); if (read) await p.locator('#sheet .check').nth(1).click(); await p.click('#sheet button:text-is("Salvar")'); await p.waitForSelector('#veil', { state: 'hidden' }); await p.click('#navS'); return [c, p];
+};
+const synced = (p: any): Promise<unknown> => p.waitForFunction(() => document.querySelector('#cloud')!.textContent === 'Tudo sincronizado');
+const rename = async (p: any, from: string, to: string): Promise<void> => { await p.click('#navS'); await p.click(`#list .row:has-text("${from}")`); await p.click('#more'); await p.click('text=Título, artista e tom original'); await p.fill('[aria-label="Título"]', to); await p.locator('#sheet details button').click(); assert.equal(await p.locator('#title').innerText(), to); await p.click('#navS'); };
+const [ca, a] = await join(true); await a.setInputFiles('#file', `${dir}/livro.pdf`); await a.waitForFunction(() => document.querySelectorAll('#list .row').length === 3, null, { timeout: 20_000 }); assert.equal(store.db.prepare(`SELECT count(*) n FROM jobs WHERE status = 'done'`).get()!.n, 1); await synced(a); ok('PDF lido pela fila do servidor e músicas enviadas');
+const [cb, b] = await join(false); await b.waitForFunction(() => document.querySelectorAll('#list .row').length === 3); ok('segundo aparelho recebe as músicas');
+await ca.setOffline(true); await rename(a, 'Manhã de Quintal', 'Título do A'); await a.waitForFunction(() => /1 para enviar/.test(document.querySelector('#cloud')!.textContent!)); if (shots) await a.screenshot({ path: `${shots}/11-pendente.png` });
+await rename(b, 'Manhã de Quintal', 'Título do B'); await b.waitForTimeout(1700); await synced(b);
+await ca.setOffline(false); await a.waitForFunction(() => /mudaram em dois aparelhos/.test(document.querySelector('#cloud')!.textContent!)); await a.click('#cloud'); if (shots) await a.screenshot({ path: `${shots}/12-conflito.png` });
+await a.click('text=Ficar com a deste aparelho'); await a.waitForTimeout(1700); await synced(a); await b.click('#cloud'); await b.waitForSelector('#list .row:has-text("Título do A")'); ok('edição sem internet, conflito com If-Match e escolha da pessoa');
+await a.click('#navL'); await a.setInputFiles('#sound', `${dir}/som.wav`); await a.waitForFunction(() => document.querySelector('.bigkey')?.textContent === 'G', null, { timeout: 20_000 }); assert.equal(store.db.prepare(`SELECT count(*) n FROM jobs WHERE kind = 'analyze'`).get()!.n, 1); ok('gravação analisada pelo servidor');
+await ca.close(); await cb.close(); stop.abort(); await work; api.close(); api.closeAllConnections(); store.close();
+assert.deepEqual(outside, []); assert.deepEqual(errors, []); ok('nenhum pedido a outro endereço');
 await browser.close(); server.close(); process.exit(0);

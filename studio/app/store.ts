@@ -1,26 +1,40 @@
 /** Biblioteca no próprio aparelho (IndexedDB): as músicas não saem do celular e abrem sem internet. */
 import type { Song } from '../core/song.ts';
 import type { Accidental } from '../core/theory.ts';
+import type { Cloud, Gone } from './sync.ts';
 
-export interface Saved { id: string; song: Song; semis: number; capo: number; prefer: Accidental; minutes: number; updated: number }
+export interface Saved {
+  id: string; song: Song; semis: number; capo: number; prefer: Accidental; minutes: number; updated: number;
+  cloud: Cloud; rev: number;
+  photo?: Blob;                    // folha que o leitor recusou: mostra o papel em vez de inventar cifra. Não sai do aparelho.
+}
+export interface Pending { id: string; kind: 'imports' | 'analyses'; name: string; file: Blob; since: number }
 let opening: Promise<IDBDatabase> | null = null;
 const open = (): Promise<IDBDatabase> => (opening ??= new Promise((ok, no) => {
-  const r = indexedDB.open('galo-estudio', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' });
-  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  const r = indexedDB.open('galo-estudio', 2);
+  r.onupgradeneeded = () => { for (const n of ['songs', 'gone', 'jobs']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
+  r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); opening = null; }; ok(r.result); }; r.onerror = () => no(r.error); r.onblocked = () => no(new Error('Feche as outras abas do Estúdio e abra de novo.'));
 }));
-async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
-  const t = (await open()).transaction('songs', mode), r = fn(t.objectStore('songs'));
+async function run<T>(mode: IDBTransactionMode, names: string[], fn: (s: (n: string) => IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
+  const t = (await open()).transaction(names, mode), r = fn(n => t.objectStore(n));
   return new Promise((ok, no) => { t.oncomplete = () => ok(r ? r.result : undefined as T); t.onerror = t.onabort = () => no(t.error); });
 }
-export const all = (): Promise<Saved[]> => run('readonly', s => s.getAll());
-export const put = (list: Saved[]): Promise<unknown> => run('readwrite', s => { for (const x of list) s.put(x); });
-export const remove = (id: string): Promise<unknown> => run('readwrite', s => { s.delete(id); });
-export const clear = (): Promise<unknown> => run('readwrite', s => { s.clear(); });
+/** Música gravada por versão antiga do app não tem os campos da nuvem: entra como "nunca subiu". */
+export const all = async (): Promise<Saved[]> => (await run<Saved[]>('readonly', ['songs'], s => s('songs').getAll())).map(v => ({ ...v, cloud: v.cloud ?? { version: null, dirty: true }, rev: v.rev ?? 0 }));
+export const put = (list: Saved[]): Promise<unknown> => run('readwrite', ['songs'], s => { for (const x of list) s('songs').put(x); });
+/** Apagar e anotar que apagou é uma transação só; senão a música voltaria na próxima sincronização. */
+export const remove = (v: Saved, note = true): Promise<unknown> => run('readwrite', ['songs', 'gone'], s => { s('songs').delete(v.id); if (note && v.cloud.version !== null) s('gone').put({ id: v.id, version: v.cloud.version }); });
+export const gone = (): Promise<Gone[]> => run('readonly', ['gone'], s => s('gone').getAll());
+export const forget = (id: string): Promise<unknown> => run('readwrite', ['gone'], s => { s('gone').delete(id); });
+export const jobs = (): Promise<Pending[]> => run('readonly', ['jobs'], s => s('jobs').getAll());
+export const addJob = (j: Pending): Promise<unknown> => run('readwrite', ['jobs'], s => { s('jobs').put(j); });
+export const endJob = (id: string): Promise<unknown> => run('readwrite', ['jobs'], s => { s('jobs').delete(id); });
 const newId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
-export const wrap = (song: Song): Saved => ({ id: newId(), song, semis: 0, capo: 0, prefer: 'auto', minutes: 4, updated: Date.now() });
+export const wrap = (song: Song): Saved => ({ id: newId(), song, semis: 0, capo: 0, prefer: 'auto', minutes: 4, updated: Date.now(), cloud: { version: null, dirty: true }, rev: 0 });
 
-export interface Settings { instrument: 'violao' | 'teclado'; notation: 'letters' | 'latin'; size: number; server: string; token: string }
-const DEFAULTS: Settings = { instrument: 'teclado', notation: 'letters', size: 18, server: '', token: '' };
+export interface Settings { instrument: 'violao' | 'teclado'; notation: 'letters' | 'latin'; size: number; server: string; token: string; share: boolean; remoteRead: boolean; epoch: string | null }
+const DEFAULTS: Settings = { instrument: 'teclado', notation: 'letters', size: 18, server: '', token: '', share: false, remoteRead: false, epoch: null };
 export function settings(): Settings { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('galo-estudio') ?? '{}') as Partial<Settings> }; } catch { return { ...DEFAULTS }; } }
-export function saveSettings(s: Settings): void { try { localStorage.setItem('galo-estudio', JSON.stringify(s)); } catch { /* navegação privada: vale só nesta sessão */ } }
+/** Neste endereço de teste, páginas de outras pessoas têm a mesma origem e leriam a senha: ela vale só enquanto a aba viver. */
+export const sharedHost = (): boolean => location.hostname === 'raw.githack.com';
+export function saveSettings(s: Settings): void { try { localStorage.setItem('galo-estudio', JSON.stringify(sharedHost() ? { ...s, token: '' } : s)); } catch { /* navegação privada: vale só nesta sessão */ } }

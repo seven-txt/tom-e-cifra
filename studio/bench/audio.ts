@@ -3,6 +3,8 @@
  * É som sintético: serve para comparar versões e medir o efeito de cada estrago, não para prometer acerto em gravação real.
  */
 import { analyze } from '../core/audio.ts';
+import { CALIBRATION } from '../core/calibration.ts';
+import type { Sample } from '../core/trust.ts';
 import { chordPcs, mod, parseChord, parseKey, pc } from '../core/theory.ts';
 
 interface Made { x: Float32Array; truth: { t0: number; t1: number; k: number; m: number; r: number; q: string }[] }
@@ -41,7 +43,7 @@ function spoil(x: Float32Array, s: Scenario): Float32Array {
   return y;
 }
 export function runScenario(s: Scenario) {
-  const r = { n: 0, key: 0, relative: 0, other: 0, warned: 0, chord: 0, total: 0, mods: 0, falseMods: 0, border: [] as number[], ms: 0 };
+  const r = { n: 0, key: 0, relative: 0, other: 0, warned: 0, chord: 0, total: 0, mods: 0, falseMods: 0, border: [] as number[], ms: 0, samples: [] as Sample[] };
   setSeed(7);
   for (let k = 0; k < 12; k++) for (const m of [0, 1]) {
     const P = m ? MIN : MAJ, o = { k, m, prog: P[k % P.length], len: 32, ...s.opts } as { len: number; modAt?: number; modBy?: number };
@@ -50,7 +52,7 @@ export function runScenario(s: Scenario) {
     const stretch = 2 ** ((s.cents ?? 0) / 1200);
     const right = (key: string | null, T: { k: number; m: number }): string => { const q = key && parseKey(key); if (!q) return 'other'; const same = pc(q.tonic) === T.k; return same && (q.mode === 'minor') === !!T.m ? 'key' : (q.mode === 'minor') !== !!T.m && pc(q.tonic) === mod(T.k + (T.m ? 3 : 9)) ? 'relative' : 'other'; };
     const v = o.modAt ? right(a.keys[0]?.key ?? null, truth[0]) : right(a.key, truth[0]);
-    r[v as 'key']++;
+    r[v as 'key']++; r.samples.push({ confidence: o.modAt ? a.keys[0]?.confidence ?? 0 : a.confidence, right: v === 'key' });
     if (v !== 'key' && (a.relativeDoubt || a.status !== 'ok')) r.warned++;
     if (o.modAt) { if (a.keys.length === 2 && right(a.keys[1].key, truth.at(-1)!) !== 'other') { r.mods++; r.border.push(Math.abs(a.keys[1].from * stretch - o.modAt)); } } else if (a.keys.length > 1) r.falseMods++;
     for (let sec = 1; sec < o.len - 1; sec += 0.25) {
@@ -66,5 +68,7 @@ if (process.argv[1]?.endsWith('audio.ts')) {
   for (const s of SCENARIOS.filter((_, i) => !only || only.includes(i))) {
     const r = runScenario(s), md = r.border.sort((a, b) => a - b)[r.border.length >> 1];
     console.log(`| ${s.name} | ${p(r.key, r.n)} | ${p(r.relative, r.n)} | ${p(r.other, r.n)} | ${r.n - r.key ? `${r.warned}/${r.n - r.key}` : '–'} | ${p(r.chord, r.total)} | ${r.border.length || (s.opts as { modAt?: number })?.modAt ? `${r.mods}/${r.n}, erro ${md?.toFixed(1)} s` : `${r.falseMods} falsas`} | ${Math.round(r.ms / r.n)} ms |`);
+    const up = r.samples.filter(x => x.confidence >= CALIBRATION.key.likely), low = r.samples.filter(x => x.confidence < CALIBRATION.key.likely);
+    console.log(`  acima do corte de tela: ${up.filter(x => x.right).length}/${up.length} certos; abaixo: ${low.filter(x => x.right).length}/${low.length}`);
   }
 }

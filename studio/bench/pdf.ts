@@ -23,9 +23,9 @@ function drawSheet(t: Truth, face: string): Gray {
 }
 const pct = (a: number, b: number): string => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
 const add = (a: Score, b: Score): Score => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v + b[k as keyof Score]])) as unknown as Score;
-const show = (name: string, s: Score, ms: number, n: number): void => console.log(
-  `| ${name} | ${pct(s.found, s.chords)} | ${pct(s.placed, s.chords)} | ${pct(s.text, s.lines)} | ${s.extra} | ${s.silent} | ${Math.round(ms / n)} ms |`);
-console.log('| Folha | acorde certo | na sílaba (±1 letra) | letra | errados | errados sem aviso | por página |\n|---|---|---|---|---|---|---|');
+const show = (name: string, s: Score, ms: number, n: number, refused = 0): void => console.log(
+  `| ${name} | ${pct(s.found, s.chords)} | ${pct(s.placed, s.chords)} | ${pct(s.text, s.lines)} | ${s.extra} | ${s.silent} | ${refused}/${n} | ${Math.round(ms / n)} ms |`);
+console.log('| Folha | acorde certo | na sílaba (±1 letra) | letra | errados | errados sem aviso | folhas recusadas | por página |\n|---|---|---|---|---|---|---|---|');
 
 const noOcr: Env = { drawPage, ocr: () => { throw new Error('não deveria precisar de OCR'); } };
 const native: [string, SheetOptions][] = [
@@ -53,15 +53,15 @@ const only = process.argv[3]?.split(',').map(Number);
 if (process.argv[2] === 'ocr') {
   const ocr = await createOcr(), env: Env = { drawPage, ocr: async () => ocr };
   for (const [name, d, o] of photos.filter((_, i) => !only || only.includes(i))) {
-    let s: Score | null = null, ms = 0;
+    let s: Score | null = null, ms = 0, no = 0;
     for (let i = 0; i < 3; i++) {
       const truth = song(i), doc = await openPdf(await makePdf([truth], o)), img = damage(o?.face ? drawSheet(truth, o.face) : await drawPage(await doc.getPage(1), 2000), { ...d, seed: 11 + i });
-      const t = performance.now(), r = await importPhotos([img], env); ms += performance.now() - t;
+      const t = performance.now(), r = await importPhotos([img], env); ms += performance.now() - t; no += r.refused.length;
       const v = score(truth, r.songs); s = s ? add(s, v) : v;
       if (process.argv[4]) console.log('GABARITO', truth.key, truth.lines.map(l => l.chords.map(c => `${c[1]}@${c[0]}`).join(' ')).join(' | '));
       if (process.argv[4]) for (const x of r.songs) console.log(x.title, x.key, x.warnings, x.sections.flatMap(q => q.lines.map(l => `${l.text} :: ${l.chords.map(c => `${c.name}@${c.at}${c.suspect ? '?' : ''}${c.raw ? `(${c.raw})` : ''}`).join(' ')}`)).join('\n'));
     }
-    show(name, s!, ms, 3);
+    show(name, s!, ms, 3, no);
   }
   await ocr.terminate();
 }

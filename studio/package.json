@@ -12,6 +12,7 @@
     "test:app": "node scripts/build.ts && node test/app.browser.ts",
     "bench:pdf": "node bench/pdf.ts ocr",
     "bench:audio": "node bench/audio.ts",
+    "bench:real": "node bench/real.ts",
     "glyphs": "node scripts/make-glyphs.ts",
     "build": "node scripts/build.ts",
     "start": "node server/main.ts"

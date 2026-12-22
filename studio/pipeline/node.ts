@@ -9,7 +9,7 @@ import type { OcrEngine } from './ocr.ts';
 
 const root = path.dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
 export function openPdf(data: Uint8Array): Promise<pdfjs.PDFDocumentProxy> {
-  return pdfjs.getDocument({ data: new Uint8Array(data), verbosity: 0, isEvalSupported: false, standardFontDataUrl: `${root}/standard_fonts/`, cMapUrl: `${root}/cmaps/` } as Parameters<typeof pdfjs.getDocument>[0]).promise;
+  return pdfjs.getDocument({ data: new Uint8Array(data), verbosity: 0, isEvalSupported: false, standardFontDataUrl: `${root}/standard_fonts/`, cMapUrl: `${root}/cmaps/`, wasmUrl: `${root}/wasm/` } as Parameters<typeof pdfjs.getDocument>[0]).promise;
 }
 export async function drawPage(page: pdfjs.PDFPageProxy, longSide: number): Promise<Gray> {
   const v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: longSide / Math.max(v1.width, v1.height) });

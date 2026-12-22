@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { chordName, chordPcs, keyName, mod, noteName, parseChord, parseKey, pc } from '../core/theory.ts';
 import { shapeCode, shapes, suggestSetups, TUNINGS } from '../core/guitar.ts';
-import { handTravel, inversions, voiceLead, voicing } from '../core/keyboard.ts';
+import { chooseKeys, handTravel, inversions, keyboardPart, voiceLead, voicing, writtenInversion } from '../core/keyboard.ts';
+import { songsFromText } from '../core/layout.ts';
+import { validateSong } from '../core/song.ts';
 
 const ch = (s: string) => parseChord(s)!;
 const SUFFIXES = ['', 'm', '7', 'm7', '7M', '4', '°', '5+', 'm7(b5)', '9', '7(9)', '7(b9)', '6', 'm6', 'dim7', '7(9,13)', '7M(#11)'];
@@ -71,4 +74,31 @@ test('teclado: condução de vozes anda menos que tocar tudo na fundamental', ()
   const seq = ['C', 'G/B', 'Am', 'F', 'C', 'G', 'C'].map(ch);
   const sum = (v: ReturnType<typeof voiceLead>) => v.slice(1).reduce((a, x, i) => a + handTravel(v[i], x), 0);
   assert.ok(sum(voiceLead(seq)) < 0.5 * sum(seq.map(c => voicing(c))));
+});
+
+test('teclado na música: transpor e trocar a notação não tocam no original', () => {
+  const [song] = songsFromText('Tom: D\n\nD      A/C#   Bm7\nLinha de teste para tocar'), chosen = chooseKeys(song, { section: 0, line: 0, chord: 0 }, { inversion: 1 });
+  assert.equal(song.sections[0].lines[0].chords[0].keys, undefined);          // devolve outra música
+  const before = JSON.stringify(chosen), rh = (semis: number, notation: 'letters' | 'latin' = 'letters') => keyboardPart(chosen, { semis, notation }).map(p => [p.original, p.label, p.voicing.right.map(n => noteName(n.note, notation)).join(' ')]);
+  assert.deepEqual(rh(0)[0], ['D', 'D', 'F# A D']);
+  assert.deepEqual(rh(1)[0], ['D', 'Eb', 'G Bb Eb']);
+  assert.deepEqual(rh(1, 'latin')[0], ['D', 'Mib', 'Sol Sib Mib']);
+  assert.equal(rh(1)[1][1], 'Bb/D');
+  for (let s = -12; s <= 12; s++) { const p = keyboardPart(chosen, { semis: s }); assert.equal(p[0].voicing.inversion, 1); assert.ok(p[0].chosen); assert.deepEqual(p.map(x => x.original), ['D', 'A/C#', 'Bm7']); }
+  assert.equal(JSON.stringify(chosen), before);
+  assert.deepEqual(validateSong(JSON.parse(before)), chosen);                 // vai e volta pelo JSON
+  assert.equal(chooseKeys(chosen, { section: 0, line: 0, chord: 0 }, null).sections[0].lines[0].chords[0].keys, undefined);
+  for (const keys of [{ inversion: 7 }, { size: 'enorme' }, 3]) { const bad = structuredClone(chosen) as never as { sections: { lines: { chords: { keys: unknown }[] }[] }[] }; bad.sections[0].lines[0].chords[0].keys = keys; assert.throws(() => validateSong(bad), /chords/); }
+});
+test('teclado: inversão escrita no baixo e abertura só com 3ª e 7ª', () => {
+  assert.deepEqual(['C', 'C/E', 'C/G', 'C7/Bb', 'C/D', 'C4/F'].map(c => writtenInversion(ch(c))), [0, 1, 2, 3, null, 1]);
+  const shell = (s: string) => voicing(ch(s), { size: 'shell' }).right.map(n => noteName(n.note)).join(' ');
+  assert.equal(shell('Dm7'), 'F C'); assert.equal(shell('G7(13)'), 'B F'); assert.equal(shell('C'), 'C E G');
+});
+test('core não conhece Node nem navegador', () => {
+  for (const f of readdirSync(new URL('../core/', import.meta.url))) {
+    const code = readFileSync(new URL(`../core/${f}`, import.meta.url), 'utf8');
+    for (const [, from] of code.matchAll(/from '([^']+)'/g)) assert.match(from, /^\.\/[\w-]+\.ts$/, `${f} importa ${from}`);
+    assert.doesNotMatch(code.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''), /\b(process|Buffer|require|document|window|navigator|localStorage|fetch)\s*[.(]/, f);
+  }
 });

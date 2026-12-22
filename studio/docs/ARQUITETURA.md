@@ -17,17 +17,26 @@ flowchart LR
     Q --> WK[Worker: mesmo core]
     F --> WK
     API --> ACR[ACRCloud, depois AudD]
+    API --> L[(SQLite: gasto)]
   end
-  UI -- trecho de áudio --> API
+  IDB <-- sincroniza, ETag --> API
+  UI -- arquivo ou trecho de áudio --> API
 ```
 
 Três decisões sustentam o resto.
 
-1. **O celular faz quase tudo.** A cifra é aberta no palco, muitas vezes sem internet, e a letra é protegida. PDF, foto e tom são processados no aparelho. O trecho de áudio só sai dele quando a pessoa pede o nome da música.
+1. **O celular faz quase tudo.** A cifra é aberta no palco, muitas vezes sem internet, e a letra é protegida. PDF, foto e tom são processados no aparelho. Arquivo, letra ou som só saem dele se a pessoa ligar o servidor e marcar essa opção.
 2. **Um núcleo só.** `core/` não importa nada, nem do Node nem do navegador. O que os testes provam no servidor é o mesmo código do celular.
 3. **O servidor é simples de propósito.** `node:http` e `node:sqlite`, sem Redis nem framework. Serve uma máquina. A fila está atrás de cinco métodos (`enqueue`, `claim`, `heartbeat`, `finish`, `fail`), que é o que se troca para crescer.
 
-O app hoje usa do servidor apenas `/v1/identify`. Importação, análise e músicas na API estão prontas e testadas, mas ainda sem tela que as use.
+### Sem internet desde a primeira abertura
+
+`npm run build` embute em `estudio.html` tudo o que o app usa: PDF.js, Tesseract, idioma português, fontes e decodificadores de escaneado (JBIG2, JPEG 2000). São 5,8 MB num arquivo só. Se a página abriu, as peças estão nela; não há segunda baixada.
+
+- **De onde abre:** APK ou arquivo no celular funcionam sem nunca ter tido internet. Pelo link, a página precisa chegar uma vez; o `estudio-sw.js` guarda essa cópia para as próximas.
+- **Prova:** a política de segurança da página recusa script de fora, e o teste de celular corta a rede logo depois de abrir, antes de usar qualquer função, e confere que nenhum pedido saiu.
+- **Se faltar peça:** o app compara o tamanho de cada uma ao abrir (`app/assets.ts`), diz o que ficou sem funcionar e desliga só isso. Peça corrompida é pega pelo CRC do gzip.
+- **De fora, de propósito:** tabelas de codificação asiática do PDF.js (1,7 MB). Um PDF que dependa delas dá erro claro.
 
 ## 2. Do papel ao JSON
 
@@ -52,22 +61,38 @@ flowchart TD
 
 Quando o OCR fica em dúvida, o acorde sai com `suspect`, o que foi lido em `raw` e até outras leituras em `options`. A tela destaca e corrige com um toque.
 
+### Quando o papel não presta
+
+`core/trust.ts` decide por folha: aceita, pede conferência ou **recusa**. Folha recusada não vira cifra. A tela oferece tirar outra foto, tocar pela imagem do próprio papel no modo palco, ou digitar olhando para ela. O rascunho só aparece se a pessoa insistir, com o aviso de que está errado. Letra de mão não é reconhecida como tal: ela cai na recusa por leitura ruim.
+
+O corte (0,865 de qualidade média do OCR) foi escolhido em folhas simuladas e conferido em outras 36, com sorteio diferente: recusou as 6 ruins e nenhuma das 30 boas. Na escolha também entraram 32 páginas de um livreto real sem amassado, para o corte não recusar folha boa.
+
 ### Modelo
 
 ```json
 {
   "version": 1, "title": "Manhã de Quintal", "artist": "", "key": "D",
   "keySource": "written", "keyConfidence": 1, "capo": 0,
+  "keyboard": { "size": "tetrad" },
   "source": { "type": "pdf-text", "pages": [1] },
   "sections": [{ "name": "Refrão", "lines": [
     { "kind": "lyric", "text": "E se a chuva cair",
-      "chords": [{ "at": 0, "name": "Bm", "confidence": 1 }] }
+      "chords": [{ "at": 0, "name": "Bm", "confidence": 1, "keys": { "inversion": 1 } }] }
   ] }],
   "warnings": []
 }
 ```
 
 O acorde é guardado **sempre no tom original** e a transposição é calculada na hora de mostrar. Por isso subir e descer cem vezes não acumula erro. `at` aponta para a letra, não para uma coluna da tela, então a sílaba se mantém com qualquer tamanho de fonte.
+
+`keyboard` e `keys` são opcionais, então arquivos antigos continuam válidos e a versão segue 1. A inversão é guardada como **grau**, não como notas: 1ª inversão é 1ª inversão em qualquer tom. O tom e a notação (`C D E` ou `Dó Ré Mi`) ficam fora do JSON, porque são de quem lê.
+
+```ts
+// core/keyboard.ts, sem Node nem DOM
+keyboardPart(song: Song, view: View): KeyPart[]        // não altera song
+chooseKeys(song: Song, ref: ChordRef, hint: KeyHint | null, everywhere?: boolean): Song   // devolve outra música
+writtenInversion(chord: Chord): number | null          // C/E = 1, C/G = 2, C/D = null
+```
 
 ## 3. Transposição e enarmonia
 
@@ -95,6 +120,8 @@ Não há "nome da música" sem serviço externo: exigiria um catálogo próprio 
 
 **Análise local:** picos espectrais, afinação pela média circular dos desvios, cromagrama, acordes por Viterbi e caminho de tons que permite modulação. Cada trecho recebe tom e confiança.
 
+**O que a tela afirma.** Hoje ela diz no máximo "Tom provável, confira tocando". Abaixo de 60% mostra duas opções, sem escolher. Em som sintético, 97% dos tons acima desse corte estavam certos (179 de 185) e 84% dos que ficaram abaixo. A palavra "Tom", sem ressalva, só é liberada depois de calibrar com gravações reais ([ACERVO.md](ACERVO.md)); um teste impede ligar antes.
+
 **Limites que o app declara em vez de esconder:**
 
 - *Ruído:* a 0 dB (barulho tão forte quanto a música) o tom ainda foi achado em 92% dos casos sintéticos.
@@ -113,16 +140,45 @@ Erros são `{ "error": "texto em português" }`. O tipo do arquivo é conferido 
 | `POST /v1/imports?name=` | PDF ou imagem, até 40 MB | `202 {id}` e `Location` |
 | `POST /v1/analyses` | WAV, até 60 MB | `202 {id}` e `Location` |
 | `GET /v1/jobs/:id` | | `{status, progress, attempts, error, result}` |
-| `GET /v1/songs` | | `{songs:[{id, version, title, artist, key}]}` |
+| `GET /v1/songs` | | `{epoch, songs:[{id, version, deleted, title, artist, key}]}` |
 | `GET /v1/songs/:id` | | música e `ETag` |
-| `PUT /v1/songs/:id` | JSON com `If-Match: "versão"`, ou `If-None-Match: *` para criar | `200 {id, version}` |
-| `DELETE /v1/songs/:id` | | `204` |
+| `PUT /v1/songs/:id` | JSON com `If-Match: "versão"`, ou `If-None-Match: *` para criar | `200 {id, version}` e `ETag` |
+| `DELETE /v1/songs/:id` | `If-Match: "versão"` | `204` e `ETag` |
 
 Outros códigos: `401` token, `412` alguém salvou antes, `413` grande demais, `415` tipo errado, `422` música inválida, `428` faltou a versão, `429` fila cheia.
 
-**Fila.** O worker aluga o trabalho por 60 s e renova. Se morrer, o prazo vence e outro pega, até três tentativas. Um worker atrasado não grava por cima, porque o número da tentativa não confere. Arquivo corrompido falha de primeira. Mandar o mesmo arquivo duas vezes devolve o mesmo trabalho.
+**Fila.** O worker aluga o trabalho por 60 s e renova. Se morrer, o prazo vence e outro pega, até três tentativas. Um worker atrasado não grava por cima, porque o número da tentativa não confere. Desligar o servidor com calma devolve o trabalho na hora, sem contar como queda. Arquivo corrompido falha de primeira. Mandar o mesmo arquivo duas vezes devolve o mesmo trabalho.
 
-**Armazenamento.** Arquivos e resultados de trabalhos somem depois de 24 h. Músicas salvas ficam até serem apagadas.
+**Gasto com identificação.** Cada chamada paga é gravada no SQLite, com `synchronous = FULL`, **antes** de sair:
+
+```sql
+CREATE TABLE calls (clip TEXT, provider TEXT, n INTEGER, day TEXT,
+  state TEXT CHECK (state IN ('sent','match','none','failed')),
+  lease_until INTEGER, track TEXT, error TEXT, PRIMARY KEY (clip, provider, n)) STRICT;
+```
+
+| Situação | O que fica | Repete a chamada? |
+|---|---|---|
+| Respondeu | `match` ou `none` | Não, usa a resposta guardada |
+| Recusou com erro claro | `failed` | Pode, e conta de novo no teto |
+| Demorou, ou o servidor caiu no meio | `sent` vencido | **Não.** Pode ter sido cobrada; a tela pede outro trecho |
+
+O teto diário (dia UTC) conta todas as linhas, inclusive falhas. Não encontrei chave de idempotência na documentação do ACRCloud nem do AudD; sem ela, "exatamente uma cobrança" não é possível; a garantia é **no máximo uma chamada automática por trecho e serviço**.
+
+**Sincronização** (`app/sync.ts`). O aparelho grava primeiro e funciona sem rede; o servidor recebe depois.
+
+```ts
+interface Cloud { version: number | null; dirty: boolean; theirs?: { version: number; song: Song | null } }
+```
+
+- Edição sobe com `If-Match`. `412` busca a outra versão e guarda as duas; a pessoa escolhe esta, a outra ou as duas.
+- `412` com conteúdo igual é resposta que se perdeu no caminho: só acerta a versão.
+- Apagar deixa uma marca no servidor. Música que some **sem** marca é reenviada, nunca apagada do aparelho.
+- `epoch` identifica o banco. Servidor recriado não apaga a biblioteca de ninguém.
+- Importação e análise enviadas ficam anotadas no aparelho, com o arquivo; fechar o app não perde o resultado. Se o servidor não responde, a leitura acontece no celular.
+- Foto de folha recusada não é enviada na sincronização.
+
+**Armazenamento.** O banco tem migrações numeradas (`user_version`). Arquivos e resultados de trabalhos somem depois de 24 h. Músicas salvas ficam até serem apagadas.
 
 ## 6. Medições
 
@@ -152,8 +208,8 @@ Um quinto PDF, com o texto em curvas, precisou de OCR. Em cerca de 45 das 104 p�
 | Papel levemente amassado | 94,1% |
 | Duas colunas em imagem | 95,6% |
 | Quatro fontes que o leitor nunca viu | 95,6% a 100% |
-| **Muito amassado, com sombra e torto 4°** | **54,4%** |
-| **Muito borrado** | **1,5%** (o app avisa que não deu) |
+| Muito amassado, com sombra e torto 4° | recusada, 3 de 3 (antes entregava 54,4% certo) |
+| Muito borrado | recusada, 3 de 3 (antes, 1,5%) |
 
 ### Áudio, 24 músicas sintéticas por linha
 
@@ -183,8 +239,7 @@ Desafinado +30 e −35 centésimos: 100%. As mudanças de tom foram achadas em 2
 | Palavra que parece acorde ("A", "Em") | Continuar letra | `texto colado: palavras que parecem acorde…` | Passa |
 | Foto torta, com sombra, em perspectiva | Pelo menos 90% certo | `foto: …` | Passa |
 | Foto levemente amassada | Pelo menos 85% certo | `foto: papel amassado` | Passa |
-| Foto muito amassada | Reconstruir a folha | só no bench | **Falha: 54%** |
-| Foto ilegível | Avisar, não inventar | `foto que não dá para ler avisa…` | Passa |
+| Foto muito amassada ou ilegível | Recusar e oferecer outro caminho | `papel muito amassado é recusado…`, `foto que não dá para ler avisa…` | Passa; a folha não é reconstruída |
 | Modulação no refrão | Dois trechos, fronteira a menos de 2 s | `modulação no refrão…` | Passa em som sintético |
 | Acorde emprestado (Fm em C) | Não chamar de modulação | `acorde emprestado não é modulação` | Passa |
 | Gravação desafinada | Medir e compensar | `afinação fora de 440…` | Passa |
@@ -194,20 +249,28 @@ Desafinado +30 e −35 centésimos: 100%. As mudanças de tom foram achadas em 2
 | Qualquer transposição | Ida e volta idêntica, notas certas | `propriedades: 24 tons × 25 transposições` | Passa |
 | Acorde fica mais largo ao transpor | Não engolir o vizinho | `acorde mais largo depois de transpor…` | Passa |
 | Letra editada | Acorde fica na sílaba | `mudar a letra…` | Passa |
-| Serviço de áudio lento, fora do ar ou caro | Trocar, desistir, respeitar o teto | `identificação: demora, troca…` | Passa com serviço simulado |
+| Serviço de áudio lento, fora do ar ou caro | Trocar, desistir, respeitar o teto | `gasto: demora não se repete…`, `gasto: teto…` | Passa com serviço simulado |
+| Servidor morto com `kill -9` durante a chamada paga | Contar no teto e não repetir | `gasto: kill -9 de verdade…` | Passa |
+| Dois pedidos iguais ao mesmo tempo | Uma chamada só | `gasto: demora não se repete…` | Passa |
+| Banco da versão anterior | Atualizar sem perder nada | `banco da versão anterior…` | Passa |
+| Sem rede desde a primeira abertura | Tudo funciona, nenhum pedido sai | `npm run test:app` | Passa em Chrome simulado |
+| Página veio incompleta | Avisar e desligar só o que falta | `npm run test:app` | Passa |
+| Resposta do servidor se perde | Não duplicar nem acusar conflito | `resposta perdida no caminho…` | Passa |
+| Servidor recriado do zero | Não apagar o aparelho | `servidor recriado do zero…` | Passa |
+| Transpor com inversão escolhida | Mesma inversão, original intacto | `teclado na música…` | Passa |
 | Worker morre no meio | Outro assume, atrasado não grava | `fila: worker que morre…` | Passa |
-| Dois aparelhos editam a mesma música | O segundo recebe conflito | `músicas: criar, editar com versão…` | Passa |
-| Cifra escrita à mão | | nenhum | **Não suportado** |
+| Dois aparelhos editam a mesma música | O segundo recebe conflito | `os dois editaram sem internet…` | Passa |
+| Cifra escrita à mão | Recusar | nenhum, falta material real | **Não suportado, não medido** |
 
 ## 8. O que falta para vender
 
 Em ordem do que mais ameaça o produto:
 
 1. **Direito das letras.** Hoje cada pessoa abre o próprio arquivo no próprio aparelho. Oferecer catálogo ou guardar letra de terceiros num servidor exige licença das editoras.
-2. **Gravações reais.** Montar cerca de 200 trechos com tom e acordes conferidos por músico, medir, e só então anunciar porcentagem.
-3. **Conta no ACRCloud ou AudD.** O código segue a documentação e foi testado contra um serviço simulado que confere a assinatura. Nunca falou com o serviço verdadeiro. Preço e termos de uso comercial precisam ser vistos direto com eles.
+2. **Gravações e fotos reais.** O método, o formato e o programa que mede estão prontos ([ACERVO.md](ACERVO.md)); falta o material.
+3. **Conta no ACRCloud ou AudD.** O código segue a documentação e foi testado contra um serviço simulado que confere a assinatura. Nunca falou com o serviço verdadeiro. Preço e regra de guardar respostas precisam ser vistos direto com eles.
 4. **Aparelhos de verdade.** O app foi testado num Pixel 7 simulado. Falta celular modesto, iPhone, microfone real em palco e pedal Bluetooth.
-5. **Contas e sincronização.** A API tem um token único e controle de versão, mas não tem usuários. Músicas vivem num aparelho só; a cópia é manual por arquivo.
-6. **Papel muito amassado e manuscrito.** Precisam de um modelo treinado para desentortar a folha e ler letra de mão.
-7. **Operação.** Hospedagem com HTTPS, cópia de segurança, monitoramento, limite por usuário. O teto de gasto fica na memória e zera se o servidor reiniciar.
-8. **Bibliotecas baixadas do CDN.** Na primeira vez que se abre um PDF ou foto é preciso internet. Num app de loja elas devem ir dentro do pacote.
+5. **Contas de usuário.** O servidor tem uma senha única: serve para uma pessoa ou uma banda, não para clientes diferentes.
+6. **Endereço próprio.** Em `raw.githack.com` páginas de outras pessoas têm a mesma origem e podem ler o que o app guarda. Por isso a senha do servidor não é salva lá. Para uso sério, domínio próprio ou APK.
+7. **Papel muito amassado e manuscrito.** Hoje são recusados. Ler de verdade exige um modelo treinado.
+8. **Operação.** Hospedagem com HTTPS, cópia de segurança do SQLite, monitoramento. Uma máquina só.

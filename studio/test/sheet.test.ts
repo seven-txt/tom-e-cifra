@@ -95,7 +95,11 @@ for (const [name, i, d, min, o] of [
 });
 test('foto que não dá para ler avisa, em vez de entregar cifra inventada', async () => {
   const r = await importPhotos([await sheet(0, { blur: 14, noise: 12 })], env);
-  assert.ok(r.songs.every(s => s.warnings.length > 0)); assert.ok(score(song(0), r.songs).silent === 0);
+  assert.deepEqual(r.refused, [1]); assert.equal(r.songs.length, 0); assert.equal(score(song(0), r.drafts).silent, 0);
+});
+test('papel muito amassado é recusado, com ou sem PDF em volta', async () => {
+  const r = await importPhotos([await sheet(1, { crumple: 2.5, shadow: 0.4, rotate: 4, noise: 10, blur: 1 }), await sheet(2, {})], env);
+  assert.deepEqual(r.refused, [1]); assert.equal(r.songs.length, 1); assert.deepEqual(r.songs[0].source.pages, [2]);      // a folha boa segue
 });
 test('PDF de imagem vai para o OCR sozinho', async () => {
   const doc = await PDFDocument.create(), { createCanvas } = await import('@napi-rs/canvas'), g = await sheet(2, {}), c = createCanvas(g.w, g.h), x = c.getContext('2d'), im = x.createImageData(g.w, g.h);

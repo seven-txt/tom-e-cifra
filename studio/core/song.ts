@@ -4,6 +4,9 @@ import {
   type Accidental, type Chord, type Key, type Notation,
 } from './theory.ts';
 
+export type VoicingSize = 'triad' | 'tetrad' | 'full' | 'shell';
+/** Escolha de teclado. É grau, não nota: "1ª inversão" continua 1ª inversão em qualquer tom, então transpor não mexe nela. */
+export interface KeyHint { inversion?: 0 | 1 | 2 | 3; size?: VoicingSize }
 export interface PlacedChord {
   at: number;                 // índice do caractere da letra sobre o qual o acorde cai (é o que segura a sílaba)
   name: string;               // cifra original, sempre em letras e no tom original
@@ -11,6 +14,7 @@ export interface PlacedChord {
   suspect?: boolean;          // o OCR ficou em dúvida: a tela destaca para a pessoa conferir
   raw?: string;               // o que o OCR leu, quando foi corrigido
   options?: string[];         // outras leituras prováveis, para corrigir com um toque
+  keys?: KeyHint;             // como tocar no teclado; ausente = o app escolhe o caminho mais curto da mão
   approx?: boolean;           // o papel não dizia a sílaba (acorde sobre notas de melodia, por exemplo)
 }
 export type SongLine =
@@ -26,6 +30,7 @@ export interface Song {
   keySource: 'written' | 'estimated' | 'user';
   keyConfidence: number;
   capo: number;
+  keyboard?: { size: VoicingSize };                  // abertura padrão da música; campo opcional, então a versão continua 1
   source: { type: 'pdf-text' | 'ocr' | 'text' | 'chordpro'; pages: number[] };
   sections: Section[];
   warnings: string[];
@@ -101,6 +106,8 @@ export function toChordPro(s: Song, v: View = { semis: 0 }): string {
   return out.join('\n');
 }
 
+const SIZES: readonly unknown[] = ['triad', 'tetrad', 'full', 'shell'] satisfies VoicingSize[];
+const goodHint = (k: KeyHint | undefined): boolean => k === undefined || (!!k && typeof k === 'object' && (k.inversion === undefined || [0, 1, 2, 3].includes(k.inversion)) && (k.size === undefined || SIZES.includes(k.size)));
 /** Confere um JSON vindo de fora (arquivo, servidor) antes de confiar nele. Lança erro dizendo onde está o problema. */
 export function validateSong(x: unknown): Song {
   const bad = (where: string): never => { throw new Error(`música inválida: ${where}`); };
@@ -111,13 +118,14 @@ export function validateSong(x: unknown): Song {
   if (!Number.isInteger(s.capo) || s.capo < 0 || s.capo > 11) bad('capo');
   if (!s.source || !Array.isArray(s.source.pages)) bad('source');
   if (!Array.isArray(s.warnings)) bad('warnings');
+  if (s.keyboard !== undefined && !SIZES.includes(s.keyboard?.size)) bad('keyboard');
   if (!Array.isArray(s.sections) || s.sections.length > 500) bad('sections');
   s.sections.forEach((sec, i) => {
     if (typeof sec?.name !== 'string' || !Array.isArray(sec.lines) || sec.lines.length > 5000) bad(`sections[${i}]`);
     sec.lines.forEach((l, j) => {
       const at = `sections[${i}].lines[${j}]`;
       if (!['lyric', 'chords', 'verbatim'].includes(l?.kind) || typeof l.text !== 'string' || !Array.isArray(l.chords)) bad(at);
-      for (const c of l.chords) if (!Number.isInteger(c?.at) || c.at < 0 || c.at > 2000 || !parseChord(c.name)) bad(`${at}.chords`);
+      for (const c of l.chords) if (!Number.isInteger(c?.at) || c.at < 0 || c.at > 2000 || !parseChord(c.name) || !goodHint(c.keys)) bad(`${at}.chords`);
     });
   });
   return s;

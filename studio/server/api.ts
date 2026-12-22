@@ -66,13 +66,18 @@ export function createApi(o: ApiOptions): Server {
     const job = /^GET \/v1\/jobs\/([0-9a-f-]{36})$/.exec(route);
     if (job) { const j = o.store.job(job[1]); if (!j) throw new HttpError(404, 'trabalho não existe'); return json(res, 200, j); }
 
-    if (route === 'GET /v1/songs') return json(res, 200, { songs: o.store.listSongs() });
+    if (route === 'GET /v1/songs') return json(res, 200, { epoch: o.store.epoch(), songs: o.store.listSongs() });
     const song = /^(GET|PUT|DELETE) \/v1\/songs\/([\w-]{1,64})$/.exec(route);
     if (song) {
       const [, method, id] = song;
       if (method === 'GET') { const s = o.store.song(id); if (!s) throw new HttpError(404, 'música não existe'); return json(res, 200, s.song, { etag: `"${s.version}"` }); }
-      if (method === 'DELETE') { if (!o.store.deleteSong(id)) throw new HttpError(404, 'música não existe'); return json(res, 204, null); }
       const match = /^"(\d+)"$/.exec(req.headers['if-match'] ?? '');
+      if (method === 'DELETE') {
+        if (!match) throw new HttpError(428, 'mande If-Match com a versão que você quer apagar');
+        const gone = o.store.deleteSong(id, Number(match[1]));
+        if (gone === null) throw o.store.song(id) ? new HttpError(412, 'a música mudou em outro aparelho') : new HttpError(404, 'música não existe');
+        return json(res, 204, null, { etag: `"${gone}"` });
+      }
       if (!match && req.headers['if-none-match'] !== '*') throw new HttpError(428, 'mande If-Match com a versão que você editou, ou If-None-Match: * para criar');
       let data: unknown; try { data = JSON.parse(Buffer.from(await body(req, 2 * MB)).toString('utf8')); } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, 'JSON inválido'); }
       let version: number | null; try { version = o.store.saveSong(id, data, match ? Number(match[1]) : 0); } catch (e) { throw /^música inválida/.test((e as Error).message) ? new HttpError(422, (e as Error).message) : e; }
