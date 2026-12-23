@@ -98,7 +98,7 @@ svg{width:100%;height:auto;display:block;margin-top:6px}
 .emb h1,.emb footer{display:none}
 .emb body{padding-bottom:8px}
 footer{color:var(--mu);font-size:12px;text-align:center;margin-top:16px}
-</style>
+#mic svg.gm{display:inline-block;width:34px;height:34px;vertical-align:-10px;margin-right:10px}</style>
 </head>
 <body>
 <h1>🐓 Tom ao Vivo <a href="index.html">App completo ›</a></h1>
@@ -116,7 +116,7 @@ footer{color:var(--mu);font-size:12px;text-align:center;margin-top:16px}
 
 <div class="card ctl">
   <div class="now"><span class="lbl">Nota agora</span><div class="ring" id="nring"><span id="note">—</span></div><span class="deg" id="ndeg"></span></div>
-  <button id="mic">🎤 Começar a ouvir</button>
+  <button id="mic"><svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><g transform="translate(-2 3) scale(1)"><path d="M7.5 11.5 C6 8.5 8 6.2 9.8 8 C9.6 4.8 13.2 4.4 13.4 7.6 C14.6 4.6 18.4 5.6 16.6 9.6Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.5 27 C6.5 22 5.8 17 7.6 13.2 C9.4 9.4 15.8 8.6 18.4 12.4 C19.8 14.6 19.6 17.6 17.6 19.6 C15.4 21.6 13.2 22.6 13.4 27Z" fill="#F7A21B" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 13.2 L25.5 11.8 L19.4 15.6Z" fill="#FFC93C" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M19.2 16.4 L24.6 18.8 L18.4 18.8Z" fill="#FFC93C" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M17.8 19.2 C19.6 19.6 20.2 22.4 18.4 23.6 C16.8 22.6 16.6 20.4 17.8 19.2Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M13.4 13.6 q1.3 -1.4 2.6 0" fill="none" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></g><g transform="translate(21 0) scale(0.9)"><path d="M3 0v8.2" stroke="#1b1209" stroke-width="1.6"/><path d="M3 0 C5 1 6.5 2 6 4.6" fill="none" stroke="#1b1209" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="1.6" cy="8.6" rx="2.2" ry="1.7" fill="#E3261F" stroke="#1b1209" stroke-width="1.2" transform="rotate(-20 1.6 8.6)"/></g><g transform="translate(26 5.5) scale(0.75)"><path d="M3 0v8.2" stroke="#1b1209" stroke-width="1.6"/><path d="M3 0 C5 1 6.5 2 6 4.6" fill="none" stroke="#1b1209" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="1.6" cy="8.6" rx="2.2" ry="1.7" fill="#E3261F" stroke="#1b1209" stroke-width="1.2" transform="rotate(-20 1.6 8.6)"/></g></g></svg>Começar a ouvir</button>
   <div class="bar"><button id="reset">↻ Limpar memória</button><button id="lock">🔒 Travar</button></div>
   <div id="msg"></div>
 </div>
@@ -190,7 +190,7 @@ footer{color:var(--mu);font-size:12px;text-align:center;margin-top:16px}
 
 <footer>Galo Mago Music · _felipe.nvs &amp; Genius.maxx</footer>
 
-<script>
+<script>const GMIC='<svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><g transform="translate(-2 3) scale(1)"><path d="M7.5 11.5 C6 8.5 8 6.2 9.8 8 C9.6 4.8 13.2 4.4 13.4 7.6 C14.6 4.6 18.4 5.6 16.6 9.6Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.5 27 C6.5 22 5.8 17 7.6 13.2 C9.4 9.4 15.8 8.6 18.4 12.4 C19.8 14.6 19.6 17.6 17.6 19.6 C15.4 21.6 13.2 22.6 13.4 27Z" fill="#F7A21B" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 13.2 L25.5 11.8 L19.4 15.6Z" fill="#FFC93C" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M19.2 16.4 L24.6 18.8 L18.4 18.8Z" fill="#FFC93C" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M17.8 19.2 C19.6 19.6 20.2 22.4 18.4 23.6 C16.8 22.6 16.6 20.4 17.8 19.2Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M13.4 13.6 q1.3 -1.4 2.6 0" fill="none" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></g><g transform="translate(21 0) scale(0.9)"><path d="M3 0v8.2" stroke="#1b1209" stroke-width="1.6"/><path d="M3 0 C5 1 6.5 2 6 4.6" fill="none" stroke="#1b1209" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="1.6" cy="8.6" rx="2.2" ry="1.7" fill="#E3261F" stroke="#1b1209" stroke-width="1.2" transform="rotate(-20 1.6 8.6)"/></g><g transform="translate(26 5.5) scale(0.75)"><path d="M3 0v8.2" stroke="#1b1209" stroke-width="1.6"/><path d="M3 0 C5 1 6.5 2 6 4.6" fill="none" stroke="#1b1209" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="1.6" cy="8.6" rx="2.2" ry="1.7" fill="#E3261F" stroke="#1b1209" stroke-width="1.2" transform="rotate(-20 1.6 8.6)"/></g></g></svg>';
 if(self!==top)document.documentElement.classList.add("emb");
 {
 const $=id=>document.getElementById(id);
@@ -403,7 +403,7 @@ async function start(){
     else if(E.key&&E.frames%8===0){renderConf();if(E.frames%24===0){renderCheck();renderMost()}msg(E.locked?'':E.conf>=60?'Se tiver certeza, toque em Travar.':'Ainda em dúvida… continue ouvindo.')}
   };loop();
 }
-function stop(){if(!live)return;live.stream.getTracks().forEach(t=>t.stop());live.ac.close();try{live.wl&&live.wl.release()}catch(e){}live=null;$('mic').classList.remove('on');$('mic').textContent='🎤 Começar a ouvir';msg('Parado.');renderPill()}
+function stop(){if(!live)return;live.stream.getTracks().forEach(t=>t.stop());live.ac.close();try{live.wl&&live.wl.release()}catch(e){}live=null;$('mic').classList.remove('on');$('mic').innerHTML=GMIC+'Começar a ouvir';msg('Parado.');renderPill()}
 document.addEventListener('visibilitychange',async()=>{if(live&&document.visibilityState==='visible'&&navigator.wakeLock){try{live.wl=await navigator.wakeLock.request('screen')}catch(e){}}});
 
 /* ---------- botões ---------- */

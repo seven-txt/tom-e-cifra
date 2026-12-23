@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.PermissionRequest;
@@ -20,7 +21,13 @@ import android.webkit.WebViewClient;
 
 import android.widget.FrameLayout;
 
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final String START_URL = "https://appassets.androidplatform.net/assets/index.html";
@@ -30,6 +37,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private PermissionRequest pendingPermission;
     private ValueCallback<Uri[]> fileCallback;
+    private Uri photoUri;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -109,24 +117,61 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
+                photoUri = null;
+
+                // Traduz o "accept" da página (ex.: ".pdf,image/*") para tipos que o Android entende.
+                LinkedHashSet<String> mimes = new LinkedHashSet<>();
+                for (String raw : params.getAcceptTypes()) {
+                    if (raw == null) continue;
+                    for (String t : raw.split(",")) {
+                        t = t.trim().toLowerCase(Locale.ROOT);
+                        if (t.isEmpty()) continue;
+                        if (t.contains("/")) mimes.add(t);
+                        else if (t.equals(".pdf")) mimes.add("application/pdf");
+                        else if (t.equals(".json")) mimes.add("application/json");
+                        else if (t.equals(".txt")) mimes.add("text/plain");
+                        else { mimes.add("text/*"); mimes.add("application/octet-stream"); }
+                    }
+                }
+                boolean wantsImage = false, wantsAudio = false;
+                for (String m : mimes) {
+                    if (m.startsWith("image/")) wantsImage = true;
+                    if (m.startsWith("audio/")) wantsAudio = true;
+                }
+
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("*/*");
-                boolean pdf = false;
-                for (String t : params.getAcceptTypes()) {
-                    if (t != null && t.contains("pdf")) pdf = true;
-                }
-                pick.putExtra(Intent.EXTRA_MIME_TYPES, pdf ? new String[]{"application/pdf"} : new String[]{"audio/*", "video/*"});
+                pick.setType(mimes.size() == 1 ? mimes.iterator().next() : "*/*");
+                if (mimes.size() > 1) pick.putExtra(Intent.EXTRA_MIME_TYPES, mimes.toArray(new String[0]));
                 if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
                     pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 }
-                Intent chooser = Intent.createChooser(pick, pdf ? "Escolher PDFs" : "Escolher áudio");
-                if (!pdf && params.isCaptureEnabled()) {
-                    Intent rec = new Intent(android.provider.MediaStore.Audio.Media.RECORD_SOUND_ACTION);
-                    if (rec.resolveActivity(getPackageManager()) != null) {
-                        chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{rec});
+
+                ArrayList<Intent> extra = new ArrayList<>();
+                if (wantsImage) {
+                    // Opção de tirar a foto da folha na hora, em tamanho cheio (para a leitura da cifra).
+                    try {
+                        File dir = new File(getCacheDir(), "fotos");
+                        dir.mkdirs();
+                        File f = new File(dir, "folha-" + System.currentTimeMillis() + ".jpg");
+                        photoUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".arquivos", f);
+                        Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        cam.putExtra(MediaStore.EXTRA_OUTPUT, photoUri);
+                        cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        if (cam.resolveActivity(getPackageManager()) != null) extra.add(cam);
+                        else photoUri = null;
+                    } catch (Exception e) {
+                        photoUri = null;
                     }
                 }
+                if (wantsAudio && params.isCaptureEnabled()) {
+                    Intent rec = new Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION);
+                    if (rec.resolveActivity(getPackageManager()) != null) extra.add(rec);
+                }
+
+                String title = wantsImage ? "Escolher foto" : mimes.contains("application/pdf") ? "Escolher arquivo" : wantsAudio ? "Escolher áudio" : "Escolher arquivo";
+                Intent chooser = Intent.createChooser(pick, title);
+                if (!extra.isEmpty()) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, extra.toArray(new Intent[0]));
                 try {
                     startActivityForResult(chooser, REQ_FILE);
                 } catch (Exception e) {
@@ -170,7 +215,11 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == REQ_FILE && fileCallback != null) {
             Uri[] result = null;
-            if (resultCode == RESULT_OK && data != null) {
+            boolean picked = data != null && (data.getData() != null || (data.getClipData() != null && data.getClipData().getItemCount() > 0));
+            if (resultCode == RESULT_OK && !picked && photoUri != null) {
+                // Veio da câmera: a foto foi gravada no arquivo que passamos.
+                result = new Uri[]{photoUri};
+            } else if (resultCode == RESULT_OK && data != null) {
                 if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
                     int n = data.getClipData().getItemCount();
                     result = new Uri[n];
@@ -181,6 +230,7 @@ public class MainActivity extends Activity {
             }
             fileCallback.onReceiveValue(result);
             fileCallback = null;
+            photoUri = null;
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);

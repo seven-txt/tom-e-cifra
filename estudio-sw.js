@@ -1,5 +1,5 @@
 // GERADO a partir de studio/app/sw.js. Guarda estudio.html inteiro (app, leitores e fontes) para abrir sem internet.
-const CACHE = 'estudio-f7cc2189ddeff424', PAGE = new URL('estudio.html', self.location).href;
+const CACHE = 'estudio-1c332fbbc968834f', PAGE = new URL('estudio.html', self.location).href;
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.add(new Request(PAGE, { cache: 'no-cache' }))).then(() => self.skipWaiting())));
 // só apaga a cópia antiga depois que a nova entrou inteira
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('estudio-') && k !== CACHE).map(async k => {

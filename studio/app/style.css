@@ -102,3 +102,5 @@ body.stage{max-width:none;padding:0;background:#000}
 .inv.here{outline:3px solid var(--ac);outline-offset:3px;border-radius:6px}.how{padding:4px}
 .check{display:flex;gap:12px;align-items:center;min-height:46px}.check input{width:24px;height:24px;min-height:0;flex:none;margin:0;accent-color:var(--ac)}
 #sheet>.btn,#sheet>button{width:100%;margin:6px 0}
+svg.gm{width:26px;height:26px;flex:none;vertical-align:-7px;margin-right:8px}h1 svg.gm{width:34px;height:34px;vertical-align:-8px}nav button svg.gm{width:28px;height:28px}nav button:not(.on) svg.gm{opacity:.6;filter:saturate(.55)}
+label.btn:has(>svg.gm),button:has(>svg.gm){display:inline-flex;align-items:center;justify-content:center;gap:0}
