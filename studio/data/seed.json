@@ -1,0 +1,440 @@
+{
+ "format": "galo-estudio",
+ "version": 1,
+ "created": "2026-12-22T00:00:00.000Z",
+ "songs": [
+  {
+   "id": "seed-janela-aberta",
+   "song": {
+    "version": 1,
+    "title": "Janela Aberta",
+    "artist": "Exemplo do Estúdio",
+    "key": "G",
+    "keySource": "written",
+    "keyConfidence": 1,
+    "capo": 0,
+    "source": {
+     "type": "chordpro",
+     "pages": []
+    },
+    "sections": [
+     {
+      "name": "Verso",
+      "lines": [
+       {
+        "kind": "lyric",
+        "text": "Abro a janela e o dia entra",
+        "chords": [
+         {
+          "at": 0,
+          "name": "G",
+          "confidence": 1,
+          "id": "c1"
+         },
+         {
+          "at": 18,
+          "name": "D/F#",
+          "confidence": 1,
+          "id": "c2"
+         }
+        ],
+        "id": "l1"
+       },
+       {
+        "kind": "lyric",
+        "text": "Traz um cheiro bom de chão molhado",
+        "chords": [
+         {
+          "at": 0,
+          "name": "Em7",
+          "confidence": 1,
+          "id": "c3",
+          "keys": {
+           "inversion": 1
+          }
+         },
+         {
+          "at": 22,
+          "name": "C",
+          "confidence": 1,
+          "id": "c4"
+         }
+        ],
+        "id": "l2"
+       },
+       {
+        "kind": "lyric",
+        "text": "Deixo a pressa do lado de fora",
+        "chords": [
+         {
+          "at": 0,
+          "name": "G/B",
+          "confidence": 1,
+          "id": "c5"
+         },
+         {
+          "at": 18,
+          "name": "Am7",
+          "confidence": 1,
+          "id": "c6"
+         }
+        ],
+        "id": "l3"
+       },
+       {
+        "kind": "lyric",
+        "text": "Fico aqui sossegado",
+        "chords": [
+         {
+          "at": 0,
+          "name": "C",
+          "confidence": 1,
+          "id": "c7"
+         },
+         {
+          "at": 12,
+          "name": "D4",
+          "confidence": 1,
+          "id": "c8"
+         },
+         {
+          "at": 17,
+          "name": "D",
+          "confidence": 1,
+          "id": "c9"
+         }
+        ],
+        "id": "l4"
+       }
+      ],
+      "id": "s1"
+     },
+     {
+      "name": "Refrão",
+      "lines": [
+       {
+        "kind": "lyric",
+        "text": "Vem, manhã, me acorda",
+        "chords": [
+         {
+          "at": 0,
+          "name": "C",
+          "confidence": 1,
+          "id": "c10"
+         },
+         {
+          "at": 7,
+          "name": "D",
+          "confidence": 1,
+          "id": "c11"
+         },
+         {
+          "at": 16,
+          "name": "Em",
+          "confidence": 1,
+          "id": "c12"
+         }
+        ],
+        "id": "l5"
+       },
+       {
+        "kind": "lyric",
+        "text": "Canta devagar comigo",
+        "chords": [
+         {
+          "at": 0,
+          "name": "C",
+          "confidence": 1,
+          "id": "c13"
+         },
+         {
+          "at": 8,
+          "name": "D",
+          "confidence": 1,
+          "id": "c14"
+         },
+         {
+          "at": 16,
+          "name": "G",
+          "confidence": 1,
+          "id": "c15"
+         }
+        ],
+        "id": "l6"
+       }
+      ],
+      "id": "s2"
+     }
+    ],
+    "warnings": [],
+    "keyboard": {
+     "size": "tetrad"
+    }
+   },
+   "view": {
+    "semis": 0,
+    "capo": 0,
+    "prefer": "auto",
+    "minutes": 3
+   }
+  },
+  {
+   "id": "seed-barco-de-papel",
+   "song": {
+    "version": 1,
+    "title": "Barco de Papel",
+    "artist": "Exemplo do Estúdio",
+    "key": "Eb",
+    "keySource": "written",
+    "keyConfidence": 1,
+    "capo": 0,
+    "source": {
+     "type": "chordpro",
+     "pages": []
+    },
+    "sections": [
+     {
+      "name": "Verso",
+      "lines": [
+       {
+        "kind": "lyric",
+        "text": "Fiz um barco de papel",
+        "chords": [
+         {
+          "at": 0,
+          "name": "Eb",
+          "confidence": 1,
+          "id": "c1"
+         },
+         {
+          "at": 16,
+          "name": "Bb/D",
+          "confidence": 1,
+          "id": "c2"
+         }
+        ],
+        "id": "l1"
+       },
+       {
+        "kind": "lyric",
+        "text": "Pus no rio sem saber",
+        "chords": [
+         {
+          "at": 0,
+          "name": "Cm7",
+          "confidence": 1,
+          "id": "c3"
+         },
+         {
+          "at": 15,
+          "name": "Ab",
+          "confidence": 1,
+          "id": "c4"
+         }
+        ],
+        "id": "l2"
+       },
+       {
+        "kind": "lyric",
+        "text": "Que a corrente leva longe",
+        "chords": [
+         {
+          "at": 0,
+          "name": "Eb/G",
+          "confidence": 1,
+          "id": "c5"
+         },
+         {
+          "at": 20,
+          "name": "Fm7",
+          "confidence": 1,
+          "id": "c6"
+         }
+        ],
+        "id": "l3"
+       },
+       {
+        "kind": "lyric",
+        "text": "O que a gente quer esquecer",
+        "chords": [
+         {
+          "at": 0,
+          "name": "Bb4",
+          "confidence": 1,
+          "id": "c7"
+         },
+         {
+          "at": 14,
+          "name": "Bb7",
+          "confidence": 1,
+          "id": "c8"
+         },
+         {
+          "at": 24,
+          "name": "Eb",
+          "confidence": 1,
+          "id": "c9"
+         }
+        ],
+        "id": "l4"
+       }
+      ],
+      "id": "s1"
+     }
+    ],
+    "warnings": [],
+    "keyboard": {
+     "size": "shell"
+    }
+   },
+   "view": {
+    "semis": 0,
+    "capo": 0,
+    "prefer": "auto",
+    "minutes": 3
+   }
+  },
+  {
+   "id": "seed-roda-de-domingo",
+   "song": {
+    "version": 1,
+    "title": "Roda de Domingo",
+    "artist": "Exemplo do Estúdio",
+    "key": "Am",
+    "keySource": "written",
+    "keyConfidence": 1,
+    "capo": 0,
+    "source": {
+     "type": "chordpro",
+     "pages": []
+    },
+    "sections": [
+     {
+      "name": "Verso",
+      "lines": [
+       {
+        "kind": "lyric",
+        "text": "Puxa a cadeira, chega mais perto",
+        "chords": [
+         {
+          "at": 0,
+          "name": "Am",
+          "confidence": 1,
+          "id": "c1"
+         },
+         {
+          "at": 16,
+          "name": "Dm7",
+          "confidence": 1,
+          "id": "c2"
+         }
+        ],
+        "id": "l1"
+       },
+       {
+        "kind": "lyric",
+        "text": "Tem lugar pra mais um",
+        "chords": [
+         {
+          "at": 0,
+          "name": "G7",
+          "confidence": 1,
+          "id": "c3"
+         },
+         {
+          "at": 19,
+          "name": "C7M",
+          "confidence": 1,
+          "id": "c4"
+         }
+        ],
+        "id": "l2"
+       },
+       {
+        "kind": "lyric",
+        "text": "Quem não sabe a letra inventa",
+        "chords": [
+         {
+          "at": 0,
+          "name": "F7M",
+          "confidence": 1,
+          "id": "c5"
+         },
+         {
+          "at": 16,
+          "name": "Bm7(b5)",
+          "confidence": 1,
+          "id": "c6"
+         }
+        ],
+        "id": "l3"
+       },
+       {
+        "kind": "lyric",
+        "text": "Ninguém repara nenhum",
+        "chords": [
+         {
+          "at": 0,
+          "name": "E7",
+          "confidence": 1,
+          "id": "c7"
+         },
+         {
+          "at": 15,
+          "name": "Am",
+          "confidence": 1,
+          "id": "c8"
+         }
+        ],
+        "id": "l4"
+       }
+      ],
+      "id": "s1"
+     }
+    ],
+    "warnings": []
+   },
+   "view": {
+    "semis": 2,
+    "capo": 0,
+    "prefer": "auto",
+    "minutes": 3
+   }
+  }
+ ],
+ "presets": [
+  {
+   "label": "Completo",
+   "size": "full"
+  },
+  {
+   "label": "Tríade",
+   "size": "triad"
+  },
+  {
+   "label": "Tétrade",
+   "size": "tetrad"
+  },
+  {
+   "label": "Acompanhar a voz (3ª e 7ª)",
+   "size": "shell"
+  }
+ ],
+ "prefs": {
+  "instrument": "teclado",
+  "notation": "letters",
+  "size": 18
+ },
+ "trust": {
+  "key": {
+   "basis": "synthetic",
+   "firm": null,
+   "likely": 0.6
+  },
+  "sheet": {
+   "basis": "synthetic",
+   "refuse": 0.865,
+   "check": 0.89
+  }
+ }
+}

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- GERADO por studio/scripts/build.ts. Edite studio/app e rode: npm run build -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0C0E12">
+<!-- Nenhum código vem de fora: o navegador recusa script que não esteja nesta página. connect-src aqui é o teto; ao abrir, app/store.ts reduz ao próprio endereço e ao servidor salvo. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; font-src blob: data:; connect-src 'self' blob: data: https: http://localhost:* http://127.0.0.1:*; form-action 'none'; base-uri 'none'">
+<title>Galo Mago · Estúdio</title>
+<style>/*CSS*/</style>
+</head>
+<body class="songs">
+<main id="songs">
+  <h1><svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><g transform="translate(5 -4) scale(0.85)"><path d="M7.5 11.5 C6 8.5 8 6.2 9.8 8 C9.6 4.8 13.2 4.4 13.4 7.6 C14.6 4.6 18.4 5.6 16.6 9.6Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.5 27 C6.5 22 5.8 17 7.6 13.2 C9.4 9.4 15.8 8.6 18.4 12.4 C19.8 14.6 19.6 17.6 17.6 19.6 C15.4 21.6 13.2 22.6 13.4 27Z" fill="#F7A21B" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M18.6 13.8 L25.5 15.8 L18.6 18Z" fill="#FFC93C" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M17.8 19.2 C19.6 19.6 20.2 22.4 18.4 23.6 C16.8 22.6 16.6 20.4 17.8 19.2Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M13.4 13.6 q1.3 -1.4 2.6 0" fill="none" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></g><path d="M4 16h24v13H4Z" fill="#FBF1D6" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M7.5 20h7M7.5 24.5h11" stroke="#1b1209" stroke-width="1.3" stroke-linecap="round"/><circle cx="18" cy="20" r="1.4" fill="#E3261F"/><circle cx="22" cy="24.5" r="1.4" fill="#1E6B35"/></g></svg>Estúdio de cifras <a href="index.html">Voltar ao app</a></h1>
+  <div class="acts">
+    <label class="btn main" for="file"><svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><path d="M3 9 h9 l2.5 3 H29 v15 H3Z" fill="#F7A21B" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M7 14 h18 v9 H7Z" fill="#FBF1D6" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M10 17.5h12M10 20.5h8" stroke="#1b1209" stroke-width="1.2" stroke-linecap="round"/><path d="M27 2 C24 3 21 6 19.5 11 L20.6 11.8 C23.6 8 26 5.5 27 2Z" fill="#1E6B35" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></g></svg>Abrir PDF</label><input id="file" type="file" multiple accept=".pdf,.txt,.cho,.chordpro,.json,application/pdf,text/plain,application/json" class="vh">
+    <label class="btn" for="photo"><svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><path d="M11 9.5 C10 6.6 12 5 13.4 6.6 C13.6 3.8 17 3.8 17 6.4 C18.4 4.4 21.4 5.6 20 9.5Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><rect x="3" y="9" width="26" height="18" rx="3.5" fill="#F7A21B" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="16" cy="18" r="6" fill="#FBF1D6" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="16" cy="18" r="3" fill="#22252b"/><circle cx="24.5" cy="13" r="1.3" fill="#FFC93C" stroke="#1b1209" stroke-width=".9"/></g></svg>Foto da folha</label><input id="photo" type="file" multiple accept="image/*" class="vh">
+    <button id="paste" type="button">Colar cifra</button>
+  </div>
+  <div id="busy" class="card" hidden><p id="busyT" aria-live="polite"></p><progress id="busyP" max="1" value="0"></progress><button id="stopB" type="button">Parar</button></div>
+  <div id="lost" hidden></div>
+  <button id="cloud" type="button" class="link" hidden></button>
+  <input id="q" type="search" placeholder="Procurar música" aria-label="Procurar música">
+  <div id="list"></div>
+  <section class="card"><h2>Passar para outro aparelho</h2>
+    <div class="bar"><button id="export" type="button">Exportar JSON</button><label class="btn" for="restore">Importar JSON</label><input id="restore" type="file" accept=".json,application/json" class="vh"><button id="share" type="button">Sincronizar pelo servidor</button></div>
+    <p class="tip">Importar não apaga nem sobrescreve o que você editou aqui.</p></section>
+  <p id="offline" class="tip" role="status"></p>
+</main>
+
+<main id="song" hidden>
+  <div class="top"><button id="back" type="button">‹ Músicas</button><button id="undoB" type="button" hidden>Desfazer</button><button id="editB" type="button">Editar</button><button id="more" type="button">Opções</button></div>
+  <h1 id="title"></h1><p id="artist" class="tip"></p>
+  <div id="toneBox" class="tone"><button id="down" type="button" aria-label="Descer meio tom">−</button><button id="keyNow" type="button" aria-label="Voltar ao tom original"></button><button id="up" type="button" aria-label="Subir meio tom">+</button><span id="keyInfo"></span></div>
+  <div class="bar"><button id="ins" type="button"></button><span id="capoBox"><button id="capo" type="button"></button></span><button id="stageB" type="button" class="main"><svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><g transform="translate(6 0) scale(0.9)"><path d="M3 0v8.2" stroke="#1b1209" stroke-width="1.6"/><path d="M3 0 C5 1 6.5 2 6 4.6" fill="none" stroke="#1b1209" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="1.6" cy="8.6" rx="2.2" ry="1.7" fill="#E3261F" stroke="#1b1209" stroke-width="1.2" transform="rotate(-20 1.6 8.6)"/></g><g transform="translate(21 1) scale(0.9)"><path d="M3 0v8.2" stroke="#1b1209" stroke-width="1.6"/><path d="M3 0 C5 1 6.5 2 6 4.6" fill="none" stroke="#1b1209" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="1.6" cy="8.6" rx="2.2" ry="1.7" fill="#1E6B35" stroke="#1b1209" stroke-width="1.2" transform="rotate(-20 1.6 8.6)"/></g><rect x="4" y="12" width="24" height="8" rx="1.6" fill="#22252b" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><rect x="5.50" y="14.2" width="3.50" height="4.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="9.00" y="14.2" width="3.50" height="4.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="12.50" y="14.2" width="3.50" height="4.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="16.00" y="14.2" width="3.50" height="4.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="19.50" y="14.2" width="3.50" height="4.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="23.00" y="14.2" width="3.50" height="4.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="7.95" y="14.2" width="2.10" height="2.67" fill="#22252b"/><rect x="11.45" y="14.2" width="2.10" height="2.67" fill="#22252b"/><rect x="18.45" y="14.2" width="2.10" height="2.67" fill="#22252b"/><rect x="21.95" y="14.2" width="2.10" height="2.67" fill="#22252b"/><path d="M9 20 L23 30 M23 20 L9 30" stroke="#1b1209" stroke-width="2" stroke-linecap="round"/></g></svg>Modo palco</button></div>
+  <div id="warn" hidden></div>
+  <p id="tip" class="tip" hidden>Toque numa letra para pôr um acorde em cima dela. Toque num acorde para corrigir. Use ✎ para mudar a letra.</p>
+  <div id="used"></div>
+  <details id="fieldBox"><summary>Campo harmônico</summary><div id="field" class="field"></div></details>
+  <div id="body" class="cifra"></div>
+</main>
+
+<main id="stage" hidden>
+  <header><button id="stOut" type="button">Sair</button><b id="stTitle"></b><button id="stDown" type="button" aria-label="Descer meio tom">−</button><strong id="stKey"></strong><button id="stUp" type="button" aria-label="Subir meio tom">+</button></header>
+  <div id="stField" class="field"></div>
+  <div id="stageBody" class="cifra" tabindex="0"></div>
+  <footer><button id="roll" type="button" class="main">▶ Rolar</button><button id="slower" type="button">Mais lento</button><span id="time" title="Duração da música"></span><button id="faster" type="button">Mais rápido</button><button id="sta" type="button" aria-label="Diminuir letra">A−</button><button id="stA" type="button" aria-label="Aumentar letra">A+</button><button id="stF" type="button">Campo</button></footer>
+</main>
+
+<main id="listen" hidden>
+  <h1>Descobrir o tom</h1>
+  <button id="mic" type="button" class="main">Ouvir a música</button><div id="level"><i></i></div>
+  <div class="acts"><label class="btn" for="sound">Abrir gravação</label><input id="sound" type="file" accept="audio/*,video/mp4" class="vh"><button id="ident" type="button">Que música é essa?</button></div>
+  <p id="who" class="tip" aria-live="polite"></p>
+  <div id="heard" aria-live="polite"></div>
+  <button id="server" type="button" class="link">Configurar o servidor</button>
+</main>
+
+<nav id="nav"><button id="navS" type="button"><svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><path d="M5 4h14l5 5v19H5Z" fill="#FBF1D6" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M19 4v5h5" fill="none" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.5 11h6M8.5 16h10M8.5 21h8" stroke="#1b1209" stroke-width="1.3" stroke-linecap="round"/><circle cx="16.8" cy="11" r="1.5" fill="#E3261F"/><circle cx="20.6" cy="16" r="1.5" fill="#1E6B35"/><path d="M30 3 C25 4 20 9 17.5 17 L19 18.2 C24 12 28.5 8 30 3Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M29.6 3.6 L17.2 19.6" stroke="#1b1209" stroke-width="1.1" stroke-linecap="round"/></g></svg>Músicas</button><button id="navL" type="button"><svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><g transform="translate(-2 3) scale(1)"><path d="M7.5 11.5 C6 8.5 8 6.2 9.8 8 C9.6 4.8 13.2 4.4 13.4 7.6 C14.6 4.6 18.4 5.6 16.6 9.6Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.5 27 C6.5 22 5.8 17 7.6 13.2 C9.4 9.4 15.8 8.6 18.4 12.4 C19.8 14.6 19.6 17.6 17.6 19.6 C15.4 21.6 13.2 22.6 13.4 27Z" fill="#F7A21B" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 13.2 L25.5 11.8 L19.4 15.6Z" fill="#FFC93C" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M19.2 16.4 L24.6 18.8 L18.4 18.8Z" fill="#FFC93C" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M17.8 19.2 C19.6 19.6 20.2 22.4 18.4 23.6 C16.8 22.6 16.6 20.4 17.8 19.2Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M13.4 13.6 q1.3 -1.4 2.6 0" fill="none" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></g><g transform="translate(21 0) scale(0.9)"><path d="M3 0v8.2" stroke="#1b1209" stroke-width="1.6"/><path d="M3 0 C5 1 6.5 2 6 4.6" fill="none" stroke="#1b1209" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="1.6" cy="8.6" rx="2.2" ry="1.7" fill="#E3261F" stroke="#1b1209" stroke-width="1.2" transform="rotate(-20 1.6 8.6)"/></g><g transform="translate(26 5.5) scale(0.75)"><path d="M3 0v8.2" stroke="#1b1209" stroke-width="1.6"/><path d="M3 0 C5 1 6.5 2 6 4.6" fill="none" stroke="#1b1209" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="1.6" cy="8.6" rx="2.2" ry="1.7" fill="#E3261F" stroke="#1b1209" stroke-width="1.2" transform="rotate(-20 1.6 8.6)"/></g></g></svg>Ouvir</button></nav>
+<div id="veil" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<!--ASSETS-->
+<script type="application/json" id="seed">/*SEED*/</script>
+<script>/*JS*/</script>
+</body>
+</html>
