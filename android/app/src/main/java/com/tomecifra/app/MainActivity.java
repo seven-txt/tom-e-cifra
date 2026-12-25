@@ -4,12 +4,21 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
+import android.media.midi.MidiDevice;
+import android.media.midi.MidiDeviceInfo;
+import android.media.midi.MidiManager;
+import android.media.midi.MidiOutputPort;
+import android.media.midi.MidiReceiver;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -25,9 +34,12 @@ import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.Locale;
+
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String START_URL = "https://appassets.androidplatform.net/assets/index.html";
@@ -38,6 +50,11 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingPermission;
     private ValueCallback<Uri[]> fileCallback;
     private Uri photoUri;
+    private Runnable sairDaTelaCheia;
+    private MidiManager midi;
+    private MidiDevice midiDevice;
+    private MidiOutputPort midiPort;
+    private boolean midiAbrindo;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,6 +76,8 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
+
+        web.addJavascriptInterface(new Ponte(), "GaloApp");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -88,6 +107,7 @@ public class MainActivity extends Activity {
                 if (fullView != null) { callback.onCustomViewHidden(); return; }
                 fullView = view;
                 fullCallback = callback;
+                sairDaTelaCheia = this::onHideCustomView;
                 ((FrameLayout) getWindow().getDecorView()).addView(view,
                         new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }
@@ -97,6 +117,8 @@ public class MainActivity extends Activity {
                 if (fullView == null) return;
                 ((FrameLayout) getWindow().getDecorView()).removeView(fullView);
                 fullView = null;
+                sairDaTelaCheia = null;
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
                 fullCallback.onCustomViewHidden();
                 fullCallback = null;
             }
@@ -189,6 +211,104 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** O que a aba Tocar pode pedir ao celular. */
+    private class Ponte {
+        @JavascriptInterface
+        public void ligarMidi() {
+            runOnUiThread(MainActivity.this::procurarTeclado);
+        }
+
+        @JavascriptInterface
+        public void deitar(boolean sim) {
+            runOnUiThread(() -> setRequestedOrientation(sim
+                    ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+        }
+    }
+
+    // Teclado musical ligado por cabo USB (o WebView não tem Web MIDI, por isso passa por aqui).
+    private void procurarTeclado() {
+        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_MIDI)) { avisarTeclado(""); return; }
+        if (midi == null) {
+            midi = (MidiManager) getSystemService(MIDI_SERVICE);
+            if (midi == null) { avisarTeclado(""); return; }
+            midi.registerDeviceCallback(new MidiManager.DeviceCallback() {
+                @Override
+                public void onDeviceAdded(MidiDeviceInfo info) { if (midiDevice == null) abrirTeclado(info); }
+
+                @Override
+                public void onDeviceRemoved(MidiDeviceInfo info) {
+                    if (midiDevice != null && midiDevice.getInfo().getId() == info.getId()) { fecharTeclado(); avisarTeclado(""); }
+                }
+            }, new Handler(Looper.getMainLooper()));
+        }
+        if (midiDevice != null) { avisarTeclado(nomeTeclado(midiDevice.getInfo())); return; }
+        for (MidiDeviceInfo info : midi.getDevices()) if (abrirTeclado(info)) return;
+        avisarTeclado("");
+    }
+
+    private boolean abrirTeclado(MidiDeviceInfo info) {
+        if (midiAbrindo || info.getOutputPortCount() == 0) return false;
+        midiAbrindo = true;
+        midi.openDevice(info, device -> {
+            midiAbrindo = false;
+            if (device == null) { avisarTeclado(""); return; }
+            midiPort = device.openOutputPort(0);
+            if (midiPort == null) {
+                try { device.close(); } catch (IOException ignored) { }
+                avisarTeclado("");
+                return;
+            }
+            midiDevice = device;
+            midiPort.connect(new Notas());
+            avisarTeclado(nomeTeclado(info));
+        }, new Handler(Looper.getMainLooper()));
+        return true;
+    }
+
+    private void fecharTeclado() {
+        try { if (midiPort != null) midiPort.close(); } catch (IOException ignored) { }
+        try { if (midiDevice != null) midiDevice.close(); } catch (IOException ignored) { }
+        midiPort = null;
+        midiDevice = null;
+    }
+
+    private static String nomeTeclado(MidiDeviceInfo info) {
+        String n = info.getProperties().getString(MidiDeviceInfo.PROPERTY_NAME);
+        return n == null || n.isEmpty() ? "teclado" : n;
+    }
+
+    private void avisarTeclado(String nome) {
+        web.evaluateJavascript("window.galoMidiEstado&&galoMidiEstado(" + JSONObject.quote(nome) + ")", null);
+    }
+
+    /** Separa os bytes que chegam do teclado em mensagens de nota. */
+    private class Notas extends MidiReceiver {
+        private int status, d1 = -1;
+
+        @Override
+        public void onSend(byte[] msg, int offset, int count, long timestamp) {
+            for (int i = offset; i < offset + count; i++) {
+                int b = msg[i] & 0xff;
+                if (b >= 0xf8) continue;                                // relógio e afins, no meio de tudo
+                if (b >= 0x80) { status = b < 0xf0 ? b : 0; d1 = -1; continue; }
+                int tipo = status >> 4;
+                if (status == 0 || tipo == 0xc || tipo == 0xd) continue; // sysex, troca de timbre, pressão
+                if (d1 < 0) { d1 = b; continue; }
+                final int s = status, p = d1, v = b;
+                d1 = -1;
+                if (tipo == 8 || tipo == 9) {
+                    runOnUiThread(() -> web.evaluateJavascript("window.galoMidi&&galoMidi(" + s + "," + p + "," + v + ")", null));
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        fecharTeclado();
+        super.onDestroy();
+    }
+
     private void grantAudio(PermissionRequest request) {
         for (String r : request.getResources()) {
             if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
@@ -244,7 +364,8 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
+        if (sairDaTelaCheia != null) sairDaTelaCheia.run();
+        else if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
 }

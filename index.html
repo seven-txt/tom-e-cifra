@@ -126,13 +126,16 @@ svg.kb{width:100%;height:auto;display:block;background:var(--kb);border-radius:1
 /* bottom nav */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#11141bf2;backdrop-filter:blur(12px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 .tabs button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--soft);font-weight:600;min-height:54px;padding:4px}
+.tabs button{white-space:nowrap}
 .tabs svg{width:24px;height:24px}
 .tabs button[aria-selected=true]{color:var(--bass)}
 @media(min-width:900px){.tabs{left:50%;right:auto;bottom:16px;transform:translateX(-50%);width:460px;border:1px solid var(--line);border-radius:20px}}
 @media(max-width:420px){.now{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.now>div:first-child{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}button:active{transform:none}}
-.tabs{grid-template-columns:repeat(4,1fr)!important}
+.tabs{grid-template-columns:repeat(5,1fr)!important}.tabs button{padding:4px 0!important}
+@media(max-width:380px){.tabs button{font-size:11px}}
 @media(min-width:900px){.tabs{width:480px!important}}
+.naTocar .credits{display:none}.naTocar main{padding-bottom:0;padding-top:8px}
 .wide{width:100%}
 .est{margin-left:auto;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:inherit;font-weight:700;font-size:14px;text-decoration:none}
 label.btn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:12px;background:var(--bass);color:#06140e;font-weight:700;cursor:pointer;min-height:44px}
@@ -231,6 +234,7 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 <!-- ============ TOM AO VIVO (aovivo.html dentro do app) ============ -->
 <section id="v-vivo"><iframe id="vivoF" title="Tom ao vivo" allow="microphone; screen-wake-lock; autoplay" style="width:100%;border:0;display:block;min-height:70vh;background:transparent"></iframe></section>
 <section id="v-som" hidden><iframe id="somF" title="Som e equalização" allow="microphone; screen-wake-lock" style="width:100%;border:0;display:block;min-height:70vh;background:transparent"></iframe></section>
+<section id="v-tocar" hidden><iframe id="tocarF" title="Tocar com notas caindo" allow="microphone; midi; fullscreen; autoplay; screen-wake-lock" allowfullscreen style="width:100%;border:0;display:block;height:calc(100vh - 172px);height:calc(100dvh - 172px - env(safe-area-inset-bottom));min-height:420px;background:transparent"></iframe></section>
 <!-- ============ TOM ============ -->
 <section id="v-ana" hidden>
 <div class="cols">
@@ -346,6 +350,7 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 <button id="t-ana" role="tab" aria-selected="false" hidden><svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><g transform="translate(-2 3) scale(1)"><path d="M7.5 11.5 C6 8.5 8 6.2 9.8 8 C9.6 4.8 13.2 4.4 13.4 7.6 C14.6 4.6 18.4 5.6 16.6 9.6Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.5 27 C6.5 22 5.8 17 7.6 13.2 C9.4 9.4 15.8 8.6 18.4 12.4 C19.8 14.6 19.6 17.6 17.6 19.6 C15.4 21.6 13.2 22.6 13.4 27Z" fill="#F7A21B" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 13.2 L25.5 11.8 L19.4 15.6Z" fill="#FFC93C" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M19.2 16.4 L24.6 18.8 L18.4 18.8Z" fill="#FFC93C" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M17.8 19.2 C19.6 19.6 20.2 22.4 18.4 23.6 C16.8 22.6 16.6 20.4 17.8 19.2Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M13.4 13.6 q1.3 -1.4 2.6 0" fill="none" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></g><g transform="translate(21 0) scale(0.9)"><path d="M3 0v8.2" stroke="#1b1209" stroke-width="1.6"/><path d="M3 0 C5 1 6.5 2 6 4.6" fill="none" stroke="#1b1209" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="1.6" cy="8.6" rx="2.2" ry="1.7" fill="#E3261F" stroke="#1b1209" stroke-width="1.2" transform="rotate(-20 1.6 8.6)"/></g><g transform="translate(26 5.5) scale(0.75)"><path d="M3 0v8.2" stroke="#1b1209" stroke-width="1.6"/><path d="M3 0 C5 1 6.5 2 6 4.6" fill="none" stroke="#1b1209" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="1.6" cy="8.6" rx="2.2" ry="1.7" fill="#E3261F" stroke="#1b1209" stroke-width="1.2" transform="rotate(-20 1.6 8.6)"/></g></g></svg>Tom</button>
 <button id="t-rep" role="tab" aria-selected="false"><svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><path d="M5 4h14l5 5v19H5Z" fill="#FBF1D6" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M19 4v5h5" fill="none" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.5 11h6M8.5 16h10M8.5 21h8" stroke="#1b1209" stroke-width="1.3" stroke-linecap="round"/><circle cx="16.8" cy="11" r="1.5" fill="#E3261F"/><circle cx="20.6" cy="16" r="1.5" fill="#1E6B35"/><path d="M30 3 C25 4 20 9 17.5 17 L19 18.2 C24 12 28.5 8 30 3Z" fill="#E3261F" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M29.6 3.6 L17.2 19.6" stroke="#1b1209" stroke-width="1.1" stroke-linecap="round"/></g></svg>Cifras</button>
 <button id="t-mel" role="tab" aria-selected="false"><svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><rect x="3" y="13" width="26" height="10" rx="1.6" fill="#22252b" stroke="#1b1209" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><rect x="4.50" y="15.2" width="3.83" height="6.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="8.33" y="15.2" width="3.83" height="6.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="12.17" y="15.2" width="3.83" height="6.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="16.00" y="15.2" width="3.83" height="6.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="19.83" y="15.2" width="3.83" height="6.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="23.67" y="15.2" width="3.83" height="6.6" fill="#fff" stroke="#1b1209" stroke-width=".8"/><rect x="7.18" y="15.2" width="2.30" height="3.83" fill="#22252b"/><rect x="11.02" y="15.2" width="2.30" height="3.83" fill="#22252b"/><rect x="18.68" y="15.2" width="2.30" height="3.83" fill="#22252b"/><rect x="22.52" y="15.2" width="2.30" height="3.83" fill="#22252b"/><path d="M9 23 l-3 6 M23 23 l3 6" stroke="#1b1209" stroke-width="1.8" stroke-linecap="round"/><g transform="translate(13 1.5) scale(1)"><path d="M3 0v8.2" stroke="#1b1209" stroke-width="1.6"/><path d="M3 0 C5 1 6.5 2 6 4.6" fill="none" stroke="#1b1209" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="1.6" cy="8.6" rx="2.2" ry="1.7" fill="#E3261F" stroke="#1b1209" stroke-width="1.2" transform="rotate(-20 1.6 8.6)"/></g></g></svg>Melódica</button>
+<button id="t-tocar" role="tab" aria-selected="false"><svg class="gm" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="16" cy="16" r="15.2" fill="#F6EBCB" stroke="#1b1209" stroke-width="1.4"/><g transform="translate(16 16) scale(.8) translate(-16 -16)"><rect x="5" y="4" width="4.6" height="11" rx="1.6" fill="#1E6B35" stroke="#1b1209" stroke-width="1.4"/><rect x="11" y="9" width="4.6" height="7" rx="1.6" fill="#F7A21B" stroke="#1b1209" stroke-width="1.4"/><rect x="17" y="2" width="4.6" height="9" rx="1.6" fill="#E3261F" stroke="#1b1209" stroke-width="1.4"/><rect x="23" y="8" width="4.6" height="8" rx="1.6" fill="#F7A21B" stroke="#1b1209" stroke-width="1.4"/><rect x="3" y="19" width="26" height="9" rx="1.6" fill="#fff" stroke="#1b1209" stroke-width="1.4"/><path d="M8.2 19v9M13.4 19v9M18.6 19v9M23.8 19v9" stroke="#1b1209" stroke-width="1"/><path d="M8.2 19v5M13.4 19v5M23.8 19v5" stroke="#1b1209" stroke-width="2.6"/></g></svg>Tocar</button>
 </nav>
 
 <script>
@@ -918,17 +923,21 @@ function renderSong(){const s=SONGS[songI],tk=(s.k+songShift+12)%12,fl=flatKey(t
 $('list').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openSong(+b.dataset.i)});
 $('q').addEventListener('input',filt);$('fk').addEventListener('change',filt);$('more').addEventListener('click',more);
 /* ---------- abas ---------- */
-const TABS=['vivo','rep','mel','som','ana'];
-function tab(n){if(n==='vivo')vivoLoad();if(n==='som')frameLoad('somF','som.html');TABS.forEach(x=>{$('v-'+x).hidden=x!==n;$('t-'+x).setAttribute('aria-selected',x===n)});if(location.hash!=='#'+n)history.replaceState(null,'','#'+n)}
+const TABS=['vivo','rep','mel','tocar','som','ana'];
+function tab(n){if(n==='vivo')vivoLoad();tocarAba(n==='tocar');if(n==='som')frameLoad('somF','som.html');TABS.forEach(x=>{$('v-'+x).hidden=x!==n;$('t-'+x).setAttribute('aria-selected',x===n)});if(location.hash!=='#'+n)history.replaceState(null,'','#'+n)}
 TABS.forEach(x=>$('t-'+x).addEventListener('click',()=>{tab(x);scrollTo(0,0)}));
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h))tab(h)});
 /* ---------- aba Tom ao vivo: carrega aovivo.html e ajusta a altura ao conteúdo ---------- */
+/* aba Tocar: tocar.html ocupa a tela entre o topo e as abas, sem crescer com o conteúdo */
+function tocarAba(ativa){const f=$('tocarF'),w=f.contentWindow;document.body.classList.toggle('naTocar',ativa);if(ativa&&!f.src)f.src='tocar.html';else if(f.src&&w){const fn=ativa?w.entrar:w.pausar;if(fn)fn()}}
+/* teclado ligado por cabo no APK: o Android chama estas funções */
+window.galoMidi=(s,p,v)=>{const w=$('tocarF').contentWindow;if(w&&w.galoMidi)w.galoMidi(s,p,v)};window.galoMidiEstado=n=>{const w=$('tocarF').contentWindow;if(w&&w.galoMidiEstado)w.galoMidiEstado(n)};
 function vivoLoad(){frameLoad('vivoF','aovivo.html')}
 function frameLoad(id,src){const f=$(id);if(f.src)return;f.src=src;f.onload=()=>{const d=f.contentDocument;if(!d)return;const fit=()=>{f.style.height=d.documentElement.scrollHeight+'px'};fit();
   try{new ResizeObserver(fit).observe(d.body)}catch(e){setInterval(fit,1000)}}}
 /* ---------- início ---------- */
 drawKb($('kb'),[],[],[]);drawKb($('kb4'),[],[],[]);trSel();melInit();
-const h0=location.hash.slice(1);tab(['rep','mel','som'].includes(h0)?h0:'vivo');
+const h0=location.hash.slice(1);tab(['rep','mel','tocar','som'].includes(h0)?h0:'vivo');
 (async()=>{
   try{CIFS=(await IDB.get('cifs'))||[]}catch(e){CIFS=[]}CIFS=dedupe(CIFS);PDFS=dedupe(PDFS);mergeCifs();
   addEventListener('claude:export',e=>e.detail.setRows('#list',filtered.map(i=>({Música:SONGS[i].t,Artista:SONGS[i].a,Tom:keyName(SONGS[i].k,SONGS[i].m),Acordes:SONGS[i].c.join(' ')}))));

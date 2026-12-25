@@ -1,0 +1,19 @@
+{
+  "name": "galo-mago-tocar",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node montar.mjs",
+    "test": "node --test teste.mjs"
+  },
+  "dependencies": {
+    "@spotify/basic-pitch": "1.0.1",
+    "@tensorflow/tfjs-backend-cpu": "3.21.0",
+    "@tensorflow/tfjs-backend-webgl": "3.21.0",
+    "@tensorflow/tfjs-converter": "3.21.0",
+    "@tensorflow/tfjs-core": "3.21.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
