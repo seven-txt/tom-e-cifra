@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0C0E12">
+<title>Galo Mago · Som e equalização</title>
+<style>
+:root{--bg:#0C0E12;--card:#161a22;--line:#2a3140;--tx:#f3f5f9;--mu:#b4bccb;--ac:#ffb020;--bl:#4aa3ff;--rd:#ff5a5a;--gr:#3ccf7a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;background:var(--bg);color:var(--tx);font:17px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:8px 8px 30px;max-width:720px}
+.emb h1{display:none}
+h1{font-size:16px;margin:2px 2px 8px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);margin:0 0 8px;font-weight:700;display:flex;gap:8px;align-items:center}
+h2 small{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+button,select{font:inherit;color:var(--tx);background:#222836;border:1px solid var(--line);border-radius:10px;padding:9px 10px;cursor:pointer}
+button.on{background:var(--ac);color:#111;border-color:var(--ac);font-weight:700}
+.bar{display:flex;gap:6px}
+.bar>*{flex:1}
+#mic{flex:2;font-size:19px;font-weight:800;background:var(--gr);color:#08130c;border:0}
+#mic.on{background:var(--rd);color:#fff}
+.tg{display:flex;gap:6px;margin-top:8px}.tg>button{flex:1;font-size:15px}
+canvas{width:100%;display:block;border-radius:8px;background:#0f1218}
+#msg{color:var(--mu);font-size:14px;margin-top:6px}
+.lv{display:flex;align-items:center;gap:10px}
+.lv b{font-size:30px;font-weight:900;min-width:110px}
+.lv span{font-size:15px}
+.tip{background:#1d2330;border-left:4px solid var(--ac);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:16px}
+.tip.ok{border-color:var(--gr)}.tip.bad{border-color:var(--rd)}
+.tip small{display:block;color:var(--mu);font-size:13px;margin-top:2px}
+.note{font-size:13px;color:var(--mu);margin-top:6px}
+.zones{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;text-align:center;font-size:12px;color:var(--mu)}
+.zones b{display:block;font-size:16px;color:var(--tx)}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mu);margin-top:4px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
+</style>
+</head>
+<body>
+<h1>🐓 Som e equalização</h1>
+
+<div class="card">
+  <div class="bar">
+    <button id="mic">🎤 Analisar som</button>
+    <button id="frz">⏸ Congelar</button>
+    <button id="clr">↺ Zerar</button>
+  </div>
+  <div class="tg"><button id="mVoz" class="on">🎙️ Voz no microfone</button><button id="mPa">🔊 Som da banda</button></div>
+  <div id="msg">Deixe o celular perto da caixa de som (ou de quem canta) e toque em Analisar. Fale ou cante por uns 10 segundos.</div>
+</div>
+
+<div class="card">
+  <h2>Volume <small id="lvhint"></small></h2>
+  <div class="lv"><b id="lv">— dB</b><canvas id="cLv" height="28" style="flex:1;min-width:0"></canvas></div>
+  <div class="note">É o volume que chega no celular, não em dB reais do ambiente. Vermelho = estourando no microfone do celular: afaste o celular.</div>
+</div>
+
+<div class="card">
+  <h2>Dicas de equalização <small id="tipsSt"></small></h2>
+  <div id="tips"><div class="tip">As dicas aparecem depois de uns 8 segundos de som.</div></div>
+</div>
+
+<div class="card">
+  <h2>Frequências agora <small>barras = agora · linha = média</small></h2>
+  <canvas id="cRta" height="220"></canvas>
+  <div class="legend"><span><i style="background:#4aa3ff"></i>agora</span><span><i style="background:#ffb020"></i>média dos últimos segundos</span><span><i style="background:#ff5a5a"></i>pico</span><span><i style="background:#3ccf7a"></i>ideal</span></div>
+</div>
+
+<div class="card">
+  <h2>Equilíbrio por região <small>em relação ao ideal</small></h2>
+  <canvas id="cZn" height="150"></canvas>
+  <div class="zones" id="zn"></div>
+</div>
+
+<div class="card">
+  <h2>Cascata (o som no tempo)</h2>
+  <canvas id="cSp" height="170"></canvas>
+  <div class="note">Cada linha é um instante; amarelo/branco = mais forte. Uma risca reta e fina que não some = possível microfonia naquela frequência.</div>
+</div>
+
+<div class="card">
+  <h2>Guia rápido das frequências</h2>
+  <div class="tip ok"><b>20–80 Hz · sub-grave</b><small>Bumbo e baixo sentem aqui. Na voz não tem nada útil: use o passa-alta (HPF / low cut).</small></div>
+  <div class="tip ok"><b>80–250 Hz · grave / corpo</b><small>Peso da voz masculina e do baixo. Demais = som "estrondando".</small></div>
+  <div class="tip ok"><b>250–500 Hz · médio-grave / "lama"</b><small>Onde o som fica embolado e abafado. Cortar 2–4 dB aqui costuma limpar tudo.</small></div>
+  <div class="tip ok"><b>500 Hz–2 kHz · médio</b><small>Som "de caixa"/fanho em 800 Hz–1 kHz. Instrumentos brigam com a voz aqui.</small></div>
+  <div class="tip ok"><b>2–6 kHz · presença</b><small>Clareza das palavras. Pouco = voz escondida; demais = som duro, cansativo. Região mais comum de microfonia.</small></div>
+  <div class="tip ok"><b>6–16 kHz · brilho / ar</b><small>Pratos e o "s" da voz (sibilância em 6–8 kHz). Demais = chiado e "sss" agressivo.</small></div>
+</div>
+
+<script>
+if(self!==top)document.documentElement.classList.add('emb');
+{
+const $=id=>document.getElementById(id);
+// 1/3 de oitava de 31,5 Hz a 16 kHz
+const F=[];for(let i=0;i<28;i++)F.push(1000*2**((i-15)/3));
+const fL=f=>f>=1000?(Math.round(f/100)/10+'k').replace('.0k','k'):Math.round(f)+'';
+const ZONES=[['Sub',20,80],['Grave',80,250],['Méd-grave',250,500],['Médio',500,2000],['Presença',2000,6000],['Brilho',6000,16000]];
+// alvo (dB relativos à média dos médios) – curvas de partida, não regra
+const TGT={voz:[-22,-2,2,0,-4,-12],pa:[2,3,1,0,-2,-6]};
+let mode='voz',live=null,frozen=false,avg=null,peak=null,cur=null,spec=[],fbHist=new Map,pitchAvg=0,pitchN=0,startT=0,lastTips=0;
+const fmtHz=f=>f>=1000?(f/1000).toFixed(f<10000?1:0).replace('.',',')+' kHz':Math.round(f)+' Hz';
+function setup(c){const d=devicePixelRatio||1,w=c.clientWidth;if(!c.dataset.h)c.dataset.h=c.getAttribute('height');const h=+c.dataset.h;c.style.height=h+'px';if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);return{x,w,h}}
+const xOf=(f,w,l=28,r=6)=>l+(w-l-r)*Math.log(f/25)/Math.log(18000/25);
+function bands(db,sr,n){ // db: Float32Array do analyser (dB por bin) -> dB por 1/3 oitava
+  const out=new Float32Array(F.length),bin=sr/(2*n);
+  F.forEach((fc,i)=>{const lo=fc/2**(1/6),hi=fc*2**(1/6);let s=0,c=0;for(let k=Math.max(1,Math.floor(lo/bin));k<=Math.ceil(hi/bin)&&k<n;k++){s+=10**(db[k]/10);c++}
+    out[i]=c?10*Math.log10(s+1e-12):-120});return out}
+function zoneLv(b){return ZONES.map(([,lo,hi])=>{let s=0,c=0;F.forEach((f,i)=>{if(f>=lo&&f<hi){s+=10**(b[i]/10);c++}});return c?10*Math.log10(s/c+1e-12):-120})}
+function rel(z){const ref=(z[2]+z[3])/2;return z.map(v=>v-ref)}
+function drawRta(){const{x,w,h}=setup($('cRta'));x.clearRect(0,0,w,h);if(!cur)return;
+  const top=Math.max(...avg)+6,bot=top-60,y=v=>Math.max(0,Math.min(h-16,(top-v)/(top-bot)*(h-16)));
+  x.strokeStyle='#262c38';x.fillStyle='#8d96a8';x.font='10px system-ui';
+  for(let d=0;d<=60;d+=10){const yy=y(top-d);x.beginPath();x.moveTo(28,yy);x.lineTo(w-6,yy);x.stroke();x.fillText('-'+d,2,yy+3)}
+  [63,125,250,500,1000,2000,4000,8000,16000].forEach(f=>{const xx=xOf(f,w);x.fillText(fL(f),xx-8,h-3)});
+  const bw=(w-34)/F.length*.72;
+  F.forEach((f,i)=>{const xx=xOf(f,w);x.fillStyle='#4aa3ff';x.fillRect(xx-bw/2,y(cur[i]),bw,h-16-y(cur[i]));x.fillStyle='#ff5a5a';x.fillRect(xx-bw/2,y(peak[i])-1,bw,2)});
+  // ideal
+  const t=TGT[mode],ref=rel(zoneLv(avg)),zl=zoneLv(avg),base=(zl[2]+zl[3])/2;
+  x.strokeStyle='#3ccf7a';x.setLineDash([5,4]);x.lineWidth=1.5;x.beginPath();ZONES.forEach(([,lo,hi],j)=>{const a=xOf(Math.max(lo,25),w),b=xOf(hi,w),yy=y(base+t[j]-10*Math.log10(3));if(j)x.lineTo(a,yy);else x.moveTo(a,yy);x.lineTo(b,yy)});x.stroke();x.setLineDash([]);
+  x.strokeStyle='#ffb020';x.lineWidth=2.5;x.beginPath();F.forEach((f,i)=>{const xx=xOf(f,w);i?x.lineTo(xx,y(avg[i])):x.moveTo(xx,y(avg[i]))});x.stroke();x.lineWidth=1}
+function drawZones(){const{x,w,h}=setup($('cZn'));x.clearRect(0,0,w,h);if(!avg)return;const r=rel(zoneLv(avg)),t=TGT[mode],cw=w/6,mid=h/2;
+  x.strokeStyle='#3ccf7a';x.beginPath();x.moveTo(0,mid);x.lineTo(w,mid);x.stroke();
+  x.fillStyle='#8d96a8';x.font='10px system-ui';x.fillText('+12',2,10);x.fillText('-12',2,h-3);
+  let html='';r.forEach((v,j)=>{const d=Math.max(-12,Math.min(12,v-t[j])),bh=d/12*(mid-4),col=Math.abs(d)<3?'#3ccf7a':Math.abs(d)<6?'#ffb020':'#ff5a5a';
+    x.fillStyle=col;x.fillRect(j*cw+cw*.2,d>0?mid-bh:mid,cw*.6,Math.abs(bh)||1);
+    html+=`<div><b style="color:${col}">${d>0?'+':''}${Math.round(d)}</b>${ZONES[j][0]}</div>`});$('zn').innerHTML=html}
+function drawSpec(){const c=$('cSp'),{x,w,h}=setup(c);if(!spec.length){x.clearRect(0,0,w,h);return}const rows=spec.length,rh=h/120;
+  x.fillStyle='#0f1218';x.fillRect(0,0,w,h);const mx=Math.max(...spec.map(r=>Math.max(...r)));
+  spec.forEach((r,ri)=>{const yy=h-(rows-ri)*rh;r.forEach((v,i)=>{const t=Math.max(0,Math.min(1,(v-(mx-50))/50));if(t<.05)return;
+    x.fillStyle=`hsl(${240-200*t},90%,${20+55*t}%)`;const a=xOf(F[i]/2**(1/6),w,0,0),b=xOf(F[i]*2**(1/6),w,0,0);x.fillRect(a,yy,b-a+.5,rh+.5)})});
+  x.fillStyle='#ffffffaa';x.font='10px system-ui';[125,500,2000,8000].forEach(f=>x.fillText(fL(f),xOf(f,w,0,0)+2,10))}
+function drawLv(db){const{x,w,h}=setup($('cLv'));x.clearRect(0,0,w,h);const t=Math.max(0,Math.min(1,(db+60)/60));
+  const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,'#3ccf7a');g.addColorStop(.75,'#ffb020');g.addColorStop(.95,'#ff5a5a');x.fillStyle='#222836';x.fillRect(0,0,w,h);x.fillStyle=g;x.fillRect(0,0,w*t,h)}
+// microfonia: pico estreito (bem acima dos vizinhos) que fica parado
+function feedback(db,sr,n,now){const bin=sr/(2*n),found=[];let gmax=-200;for(let k=2;k<n;k++)if(db[k]>gmax)gmax=db[k];
+  for(let k=Math.floor(150/bin);k<Math.min(n-8,Math.floor(10000/bin));k++){const v=db[k];if(v<gmax-12||v<-75)continue;if(v<db[k-1]||v<db[k+1])continue;
+    const nb=(db[k-8]+db[k-7]+db[k+7]+db[k+8])/4;if(v-nb>20){const p=.5*(db[k-1]-db[k+1])/(db[k-1]-2*v+db[k+1]||1e-9);found.push((k+p)*bin)}}
+  found.forEach(f=>{let o=null;for(const x of fbHist.values())if(Math.abs(x.f-f)<x.f*.03){o=x;break}
+    if(!o){o={f,t0:now,last:now,lo:f,hi:f};fbHist.set(Symbol(),o)}o.last=now;o.f=f;o.lo=Math.min(o.lo,f);o.hi=Math.max(o.hi,f)});
+  for(const[k,o]of fbHist)if(now-o.last>.3)fbHist.delete(k);
+  // microfonia = tom puro que fica PARADO (sem vibrato) por mais de 2 s
+  return[...fbHist.values()].filter(o=>o.last-o.t0>2&&(o.hi-o.lo)<Math.max(2*bin,o.f*.006)).sort((a,b)=>a.f-b.f)}
+function yin(buf,sr){const N=2048,b=buf.subarray(buf.length-N),W=N>>1,d=new Float32Array(W);let r=0;for(let i=0;i<N;i++)r+=b[i]*b[i];if(Math.sqrt(r/N)<.01)return 0;
+  for(let t=1;t<W;t++){let s=0;for(let i=0;i<W;i++){const q=b[i]-b[i+t];s+=q*q}d[t]=s}let run=0;d[0]=1;for(let t=1;t<W;t++){run+=d[t];d[t]=d[t]*t/(run||1)}
+  for(let t=Math.floor(sr/900);t<Math.min(W-1,sr/70);t++)if(d[t]<.12){while(t+1<W&&d[t+1]<d[t])t++;return sr/t}return 0}
+function tips(fb){const L=[],r=rel(zoneLv(avg)),t=TGT[mode],d=r.map((v,j)=>v-t[j]);
+  if(fb.length)fb.slice(0,3).forEach(o=>L.push(['bad',`Possível microfonia em ${fmtHz(o.f)}`,`Corte 3–6 dB em ${fmtHz(o.f)} com Q estreito (fino) no EQ do monitor ou do canal. Também ajuda afastar o microfone da caixa.`]));
+  if(mode==='voz'){
+    if(pitchN>20){const f=pitchAvg,hp=f<160?80:f<250?100:120;L.push(['ok',`Voz ${f<165?'grave (masculina)':f<260?'média':'aguda (feminina)'} · nota média ~${fmtHz(f)}`,`Ligue o passa-alta (HPF / low cut) em ${hp} Hz: tira ronco e pancada do microfone sem mexer na voz.`])}
+    if(d[0]>4)L.push(['bad','Grave de microfone (ronco, pancada, vento)','Ligue o passa-alta em 80–120 Hz e evite encostar a boca no microfone.']);
+    if(d[1]>4)L.push(['warn','Voz com grave demais (efeito proximidade)','Corte 2–3 dB em 150–200 Hz ou afaste o microfone 2 a 3 dedos da boca.']);
+    if(d[2]>3)L.push(['warn','Voz abafada / embolada','Corte 2–4 dB entre 250 e 400 Hz.']);
+    if(d[3]>4)L.push(['warn','Voz fanha ou "de caixa"','Corte 2–3 dB perto de 800 Hz–1 kHz.']);
+    if(d[4]<-4)L.push(['warn','Falta clareza nas palavras','Aumente 2–3 dB em 3–4 kHz (presença).']);
+    if(d[4]>5)L.push(['warn','Voz dura / cansativa','Corte 2–3 dB em 2,5–4 kHz.']);
+    if(d[5]>4)L.push(['warn','Sibilância ("sss" forte)','Corte 2–4 dB em 6–8 kHz ou use de-esser.']);
+    if(d[5]<-8)L.push(['warn','Voz sem brilho','Aumente 1–2 dB em 10–12 kHz (ar).'])}
+  else{
+    if(d[0]>5||d[1]>5)L.push(['warn','Grave sobrando (estrondo)','Baixe 2–4 dB em 60–150 Hz no geral, ou o volume do baixo/bumbo.']);
+    if(d[0]<-8&&d[1]<-5)L.push(['warn','Som magro, sem peso','Aumente 2–3 dB em 80–120 Hz.']);
+    if(d[2]>3)L.push(['warn','Som embolado','Corte 2–4 dB em 250–400 Hz: é o ajuste que mais limpa uma banda.']);
+    if(d[3]>4)L.push(['warn','Som "de caixa"/fanho','Corte 2–3 dB em 800 Hz–1 kHz.']);
+    if(d[4]<-5)L.push(['warn','Voz escondida na banda','Aumente 2–3 dB em 3 kHz na voz ou corte 3 kHz nas guitarras/teclado.']);
+    if(d[4]>5)L.push(['warn','Som duro / agressivo','Corte 2–3 dB em 2,5–4 kHz.']);
+    if(d[5]>5)L.push(['warn','Agudo estridente (pratos, chiado)','Corte 2–3 dB em 8–10 kHz.']);
+    if(d[5]<-9)L.push(['warn','Som sem brilho','Aumente 2 dB em 10 kHz.'])}
+  if(L.filter(x=>x[0]!=='ok').length===0)L.push(['ok','Equilíbrio bom 👍','Nenhuma região muito fora do ideal. Confira no ouvido.']);
+  $('tips').innerHTML=L.map(([c,a,b])=>`<div class="tip ${c==='bad'?'bad':c==='ok'?'ok':''}"><b>${a}</b><small>${b}</small></div>`).join('')}
+async function start(){if(live){stop();return}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){$('msg').textContent='Não consegui abrir o microfone. Permita o microfone no Chrome (cadeado ao lado do endereço).';return}
+  const ac=new AudioContext();await ac.resume();const an=ac.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.5;ac.createMediaStreamSource(st).connect(an);
+  const n=an.frequencyBinCount,db=new Float32Array(n),tb=new Float32Array(an.fftSize),sr=ac.sampleRate;
+  live={ac,st,an};startT=performance.now();$('mic').classList.add('on');$('mic').textContent='⏹ Parar';$('msg').textContent='Analisando…';
+  try{if(navigator.wakeLock)live.wl=await navigator.wakeLock.request('screen')}catch(e){}
+  let lastSp=0,lastYin=0;
+  const loop=()=>{if(!live)return;requestAnimationFrame(loop);if(frozen)return;const now=performance.now()/1000;
+    an.getFloatFrequencyData(db);an.getFloatTimeDomainData(tb);
+    let pk=0,rm=0;for(let i=0;i<tb.length;i++){const a=Math.abs(tb[i]);if(a>pk)pk=a;rm+=tb[i]*tb[i]}rm=Math.sqrt(rm/tb.length);const ldb=20*Math.log10(rm+1e-9);
+    $('lv').textContent=Math.round(ldb)+' dB';drawLv(ldb);$('lvhint').textContent=pk>.98?'⚠️ estourando: afaste o celular':ldb<-50?'muito baixo: chegue mais perto':'ok';
+    if(ldb<-62)return;
+    cur=bands(db,sr,n);if(!avg){avg=Float32Array.from(cur);peak=Float32Array.from(cur)}
+    for(let i=0;i<F.length;i++){avg[i]=10*Math.log10(.97*10**(avg[i]/10)+.03*10**(cur[i]/10));peak[i]=Math.max(cur[i],peak[i]-.15)}
+    if(mode==='voz'&&now-lastYin>.1){lastYin=now;const f=yin(tb,sr);if(f>70&&f<900){pitchN++;pitchAvg+=(f-pitchAvg)/Math.min(pitchN,200)}}
+    if(now-lastSp>.08){lastSp=now;spec.push(cur.slice());if(spec.length>120)spec.shift();drawSpec()}
+    drawRta();
+    const fb=feedback(db,sr,n,now);
+    if(now-lastTips>1&&(performance.now()-startT)>8000){lastTips=now;drawZones();tips(fb);$('tipsSt').textContent='atualiza sozinho'}
+    else if((performance.now()-startT)<=8000)$('tipsSt').textContent='ouvindo… '+Math.ceil(8-(performance.now()-startT)/1000)+' s'};
+  loop()}
+function stop(){if(!live)return;live.st.getTracks().forEach(t=>t.stop());live.ac.close();try{live.wl&&live.wl.release()}catch(e){}live=null;$('mic').classList.remove('on');$('mic').textContent='🎤 Analisar som';$('msg').textContent='Parado. Os gráficos ficam como estavam.'}
+$('mic').onclick=start;
+$('frz').onclick=()=>{frozen=!frozen;$('frz').classList.toggle('on',frozen);$('frz').textContent=frozen?'▶ Continuar':'⏸ Congelar'};
+$('clr').onclick=()=>{avg=peak=cur=null;spec=[];fbHist.clear();pitchAvg=0;pitchN=0;startT=performance.now();drawRta();drawSpec();drawZones();$('tips').innerHTML='<div class="tip">Zerado. Ouvindo de novo…</div>'};
+const setMode=m=>{mode=m;$('mVoz').classList.toggle('on',m==='voz');$('mPa').classList.toggle('on',m==='pa');if(avg){drawZones();tips([]);drawRta()}};
+$('mVoz').onclick=()=>setMode('voz');$('mPa').onclick=()=>setMode('pa');
+addEventListener('resize',()=>{drawRta();drawZones();drawSpec()});
+window.__som={bands,F};
+}
+</script>
+</body>
+</html>
