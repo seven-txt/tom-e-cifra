@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0e12">
+<title>Galo Mago · Tocar</title>
+<style>
+:root{color-scheme:dark;--bg:#0c0e12;--s1:#151922;--s2:#1d2230;--line:#2a3142;--ink:#eef1f6;--soft:#9aa3b6;--esq:#3ee0a1;--dir:#ff6b57;--key:#ffd166;--chord:#6fb2ff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,Roboto,sans-serif}
+[hidden]{display:none!important}
+h2{font:800 20px/1.15 Manrope,Inter,system-ui,sans-serif;margin:0}
+button,select,input{font:inherit;color:var(--ink);background:var(--s2);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 14px}
+button{cursor:pointer;font-weight:600;white-space:nowrap}
+button:active{transform:scale(.97)}
+button.main,label.btn{background:var(--esq);border-color:var(--esq);color:#06140e}
+button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:#1a1300}
+:is(button,select,input):focus-visible,label:focus-within{outline:3px solid var(--chord);outline-offset:2px}
+label.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:8px 16px;border-radius:12px;font-weight:700;cursor:pointer}
+label.btn input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.note{font-size:14px;color:var(--soft);margin:8px 0 0}
+/* biblioteca */
+#bib{max-width:720px;margin:0 auto;padding:4px 0 24px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg);border-radius:14px;padding:4px;margin:12px 0}
+.seg button{border:0;background:none;white-space:normal;font-size:15px;line-height:1.2}
+.seg button[aria-pressed=true]{background:var(--s2);color:var(--ink);box-shadow:inset 0 0 0 2px var(--esq)}
+.env{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+.env .btn{grid-column:1/-1}
+.lista{display:grid;gap:6px;margin-top:10px}
+.lista>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.lista .ab{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:8px 10px;font-weight:400}
+.lista .tomb{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;background:var(--key);color:#1a1300;font:800 15px Manrope,sans-serif}
+.lista strong,.lista small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lista small{color:var(--soft)}
+#prog{margin-top:12px}
+.barra{height:10px;border-radius:5px;background:var(--s2);overflow:hidden;margin:8px 0}
+.barra i{display:block;height:100%;width:0;background:var(--esq)}
+#busca{width:100%;margin-top:10px}
+/* tocador */
+#toc{height:100%;display:flex;flex-direction:column;background:var(--bg)}
+.topo,.ctl{display:flex;gap:6px;align-items:center;padding:6px 4px;flex:none}
+.topo .t{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctl{overflow-x:auto;scrollbar-width:none}
+.ctl::-webkit-scrollbar{display:none}
+.ctl>*{flex:none}
+.ctl button,.ctl select{padding:6px 12px;font-size:15px}
+.ctl select{width:auto;max-width:150px;padding-right:4px}
+.par{display:flex;border:1px solid var(--line);border-radius:12px;background:var(--s2);align-items:center}
+.par button{border:0;background:none;min-width:44px;font-size:20px;padding:0}
+.par b{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+#palco{position:relative;flex:1;min-height:0;border-radius:12px;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#conta{position:absolute;inset:0 0 25%;display:grid;place-items:center;font:900 110px Manrope,sans-serif;color:var(--key);pointer-events:none}
+#aviso{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:92%;padding:8px 14px;border-radius:12px;background:#000c;font-size:15px;text-align:center;pointer-events:none}
+#op{position:absolute;right:6px;top:6px;bottom:6px;width:min(330px,calc(100% - 12px));background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;overflow:auto}
+#op .l{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-bottom:1px solid var(--line)}
+#op .l>span:first-child{color:var(--soft);font-size:14px;font-weight:600}
+#op input[type=range]{flex:1;max-width:190px;padding:0;border:0;background:none;accent-color:var(--esq)}
+#op input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--esq)}
+#op .col{padding:10px 0 0;display:grid;gap:8px}
+.pe{display:flex;gap:8px;align-items:center;padding:6px 4px;flex:none}
+#play{width:56px;height:52px;padding:0;font-size:20px}
+#pos{flex:1;padding:0;border:0;background:none;accent-color:var(--key)}
+@media(max-height:520px) and (orientation:landscape){#toc{display:grid;grid-template:auto 1fr auto/auto minmax(0,1fr)}.topo .t{display:none}.ctl{padding-left:2px}#palco,.pe{grid-column:1/-1}.topo button{padding:6px 10px;font-size:14px}.ctl button,.ctl select{padding:6px 9px;font-size:14px}.ctl select{max-width:128px}.pe{padding:2px 4px}#play{height:44px}#conta{font-size:80px}}
+#tp{font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main id="bib">
+<div class="card">
+<h2>Tocar com notas caindo</h2>
+<p class="note">Envie uma música. O app ouve, escreve as notas e mostra cada tecla na hora de tocar.</p>
+<div class="seg" role="group" aria-label="Tipo de gravação">
+<button id="tBanda" aria-pressed="true">Música completa<br>(voz e banda)</button><button id="tPiano" aria-pressed="false">Só teclado<br>ou piano</button></div>
+<div class="env">
+<label class="btn">Enviar vídeo ou áudio<input id="arq" type="file" accept="audio/*,video/*"></label>
+<button id="gravar">Gravar o som</button>
+<button id="exemplo">Ver exemplo</button>
+</div>
+<div id="prog" hidden><div id="ptxt" role="status"></div><div class="barra"><i id="pbar"></i></div><button id="pcan">Cancelar</button></div>
+<p id="msg" class="note" role="status"></p>
+<p class="note">Link do YouTube não funciona direto, porque o YouTube não libera o som para outros apps. Toque o vídeo em outro aparelho e use “Gravar o som”.</p>
+<label class="note" style="display:block">Tem o arquivo MIDI da música? <u style="cursor:pointer">Abrir MIDI</u> (sai exato)<input id="mid" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0"></label>
+</div>
+<div class="card" id="cMinhas" hidden><h2>Minhas músicas</h2><div id="minhas" class="lista"></div></div>
+<div class="card" id="cCifras" hidden><h2>Das suas cifras melódicas</h2><p class="note">São as músicas da aba Melódica. O PDF não traz o ritmo, então cada nota dura uma batida.</p><input id="busca" type="search" placeholder="Buscar música" aria-label="Buscar música"><div id="cifras" class="lista"></div></div>
+</main>
+
+<section id="toc" hidden>
+<div class="topo"><button id="volta" aria-label="Voltar para a lista">←</button><span class="t" id="tit"></span><button id="cheia">Tela cheia</button></div>
+<div class="ctl">
+<select id="modo" aria-label="Modo"><option value="assistir">Assistir</option><option value="esperar">Praticar (espera você)</option><option value="junto">Tocar junto</option></select>
+<button id="visao" aria-pressed="false">Partitura</button>
+<select id="maos" aria-label="Mãos"><option value="ED">Duas mãos</option><option value="D">Só a direita</option><option value="E">Só a esquerda</option></select>
+<span class="par"><button id="vm" aria-label="Mais devagar">−</button><b id="vel">100%</b><button id="vp" aria-label="Mais rápido">+</button></span>
+<button id="loop" aria-pressed="false">Repetir trecho</button>
+<button id="opb" aria-pressed="false">Opções</button>
+</div>
+<div id="palco"><canvas id="cv" aria-label="Notas caindo sobre o teclado"></canvas><div id="conta" hidden></div><div id="aviso" role="status" hidden></div>
+<div id="op" hidden>
+<div class="l"><span>Nível</span><select id="nivel" aria-label="Nível"><option value="0">Fácil</option><option value="1">Médio</option><option value="2">Original</option></select></div>
+<div class="l"><span>Som do teclado</span><input id="volP" type="range" min="0" max="100" aria-label="Volume do teclado"></div>
+<div class="l" id="lb"><span>Som da gravação</span><input id="volB" type="range" min="0" max="100" aria-label="Volume da gravação"></div>
+<div class="l"><span>Tom</span><span class="par"><button id="tm" aria-label="Meio tom abaixo">−</button><b id="tom"></b><button id="tpp" aria-label="Meio tom acima">+</button></span></div>
+<label class="l"><span>Mostrar cifra</span><input id="oCifra" type="checkbox"></label>
+<label class="l"><span>Contagem 1, 2, 3, 4</span><input id="oConta" type="checkbox"></label>
+<label class="l"><span>Acertar o ritmo na grade</span><input id="oGrade" type="checkbox"></label>
+<div class="l"><span>Compasso</span><select id="porC" aria-label="Compasso"><option value="4">4/4</option><option value="3">3/4</option></select></div>
+<div class="l"><span>Mover início do compasso</span><button id="fase">1 batida</button></div>
+<div class="col"><button id="bMidi">Ligar teclado por cabo (MIDI)</button><button id="bMic" aria-pressed="false">Ouvir meu teclado pelo microfone</button><button id="bExp">Baixar em MIDI</button></div>
+</div></div>
+<div class="pe"><button id="play" class="main" aria-label="Tocar">▶</button><input id="pos" type="range" min="0" max="1000" value="0" aria-label="Posição na música"><span id="tp"></span></div>
+</section>
+<audio id="au" preload="auto"></audio>
+<script src="tocar-nucleo.js"></script>
+<script>
+'use strict';
+const N=Nucleo,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const COR={E:'#3ee0a1',D:'#ff6b57'},ESC={E:'#0d8a5a',D:'#cf3a22'},GL={"sol":"M376 415C374 427 376 428 382 434C398 449 419 470 438 491C522 583 572 702 572 815C572 902 548 988 507 1048C492 1070 466 1098 455 1098C441 1098 410 1072 390 1050C316 968 292 843 292 739C292 681 299 616 306 575C308 563 309 561 297 551C233 498 164 437 112 373C43 287 0 194 0 87C0 -87 119 -252 364 -252C387 -252 413 -250 433 -246C444 -244 446 -243 448 -255C460 -322 475 -409 475 -456C475 -604 375 -622 316 -622C262 -622 236 -606 236 -593C236 -586 245 -583 268 -576C299 -567 335 -540 335 -482C335 -427 300 -380 239 -380C172 -380 132 -433 132 -495C132 -560 171 -658 322 -658C389 -658 519 -628 519 -458C519 -401 501 -306 490 -244C488 -232 489 -233 503 -227C604 -187 671 -102 671 11C671 139 577 252 430 252C404 252 404 252 401 270ZM470 943C503 943 530 916 530 861C530 792 497 728 419 650C403 634 379 611 356 591C349 585 345 586 343 599C339 625 337 659 337 691C337 847 409 943 470 943ZM361 262C364 243 364 244 346 238C258 208 201 129 201 44C201 -46 248 -110 316 -133C324 -136 336 -139 343 -139C351 -139 355 -134 355 -128C355 -121 347 -118 340 -115C298 -97 268 -54 268 -8C268 49 307 92 368 109C384 113 386 112 388 101L438 -197C440 -208 439 -208 424 -211C408 -214 388 -216 368 -216C193 -216 80 -119 80 20C80 79 90 158 173 252C233 319 279 356 326 394C336 402 338 401 340 390ZM430 103C428 115 429 118 441 117C522 110 589 42 589 -46C589 -109 551 -160 495 -188C483 -194 481 -194 479 -182Z","fa":"M252 262C78 262 0 135 0 39C0 -41 42 -110 123 -110C186 -110 229 -66 229 -4C229 60 182 100 133 100C106 100 96 93 83 93C70 93 67 101 67 111C67 151 127 224 229 224C335 224 381 120 381 -37C381 -140 359 -260 297 -356C237 -449 134 -534 10 -605C1 -610 -5 -615 -5 -623C-5 -629 -1 -635 8 -635C13 -635 19 -633 25 -630C158 -565 286 -489 392 -375C479 -281 531 -159 531 -28C531 146 425 262 252 262ZM629 180C598 180 574 156 574 125C574 94 598 70 629 70C660 70 684 94 684 125C684 156 660 180 629 180ZM630 -71C599 -71 576 -94 576 -125C576 -156 599 -179 630 -179C661 -179 684 -156 684 -125C684 -94 661 -71 630 -71Z","cheia":"M97 -125C186 -125 295 -43 295 42C295 93 255 125 198 125C88 125 0 44 0 -42C0 -94 43 -125 97 -125Z","meia":"M97 -125C262 -125 295 9 295 42C295 93 254 125 196 125C47 125 0 10 0 -42C0 -95 42 -125 97 -125ZM173 -46C128 -76 97 -87 75 -87C54 -87 42 -76 35 -64C32 -58 29 -51 29 -44C29 -22 51 5 120 45C170 74 201 84 221 84C240 84 251 75 258 63C261 57 264 51 264 44C264 24 243 0 173 -46Z","inteira":"M216 125C83 125 0 70 0 2C0 -65 57 -125 206 -125C370 -125 422 -68 422 2C422 73 309 125 216 125ZM111 63C122 98 159 103 190 103C259 103 314 29 314 -31C314 -38 313 -44 312 -50C307 -75 293 -92 268 -98C258 -101 247 -102 237 -102C228 -102 220 -101 211 -98C194 -93 178 -84 164 -72C156 -65 149 -58 143 -50C123 -27 108 7 108 39C108 47 109 55 111 63Z","sust":"M237 118C244 121 249 129 249 135V206C249 211 246 214 242 214C240 214 239 214 237 213C237 213 217 205 212 204C205 204 198 209 198 217V339C198 345 192 350 184 350C174 350 168 345 168 339V209C167 199 164 186 155 180C143 173 109 159 92 155C83 155 80 167 80 175V295C80 301 73 306 66 306C56 306 50 301 50 295V160C50 146 44 136 38 133C32 130 12 122 12 122C5 120 0 112 0 106V35C0 29 3 26 8 26C9 26 11 27 12 27C12 27 27 33 34 37C35 37 36 38 37 38C44 38 50 28 50 20V-79C50 -90 45 -99 39 -102C33 -104 12 -113 12 -113C5 -115 0 -123 0 -129V-200C0 -206 3 -209 8 -209C9 -209 11 -208 12 -208C12 -208 26 -202 35 -199C36 -198 37 -198 38 -198C45 -198 50 -209 50 -214V-337C50 -343 56 -348 63 -348C73 -348 80 -343 80 -337V-198C80 -185 85 -178 90 -176L151 -151C152 -151 154 -150 155 -150C163 -150 168 -162 168 -168V-293C168 -299 174 -304 181 -304C192 -304 198 -299 198 -293V-151C198 -143 202 -131 209 -128C216 -125 237 -117 237 -117C244 -114 249 -106 249 -100V-29C249 -24 246 -21 242 -21C240 -21 239 -21 237 -22L211 -32C205 -32 198 -26 198 -14V79C198 86 203 105 211 108ZM168 -45C162 -65 115 -85 92 -85C86 -85 81 -83 80 -80C78 -76 77 -54 77 -30C77 1 78 36 80 44C82 61 128 82 153 82C160 82 166 80 168 76C170 71 172 46 172 19C172 -8 170 -36 168 -45Z","bemol":"M12 -170C15 -174 18 -175 21 -175C24 -175 27 -173 27 -173C57 -156 81 -129 106 -112C195 -50 226 11 226 57C226 114 182 150 136 153C129 153 122 152 115 150C104 147 92 143 81 136C75 131 64 122 59 122C57 122 56 122 54 123C47 126 43 133 43 140C44 162 50 402 50 422C50 433 41 439 31 439C17 439 1 429 0 411C0 411 4 -160 12 -170ZM47 -81C47 -81 44 -21 44 19C44 35 45 47 46 51C50 63 76 85 90 93C99 98 108 100 116 100C126 100 135 96 141 89C151 78 157 61 157 42C157 24 152 3 140 -18C127 -42 98 -74 68 -93C64 -95 61 -96 58 -96C49 -96 47 -86 47 -81Z","beq":"M141 181C139 181 138 180 137 180C137 180 73 157 47 157C41 157 37 158 37 162V329C37 336 31 341 25 341H12C5 341 0 336 0 329V-186C0 -192 3 -195 8 -195C9 -195 11 -194 12 -194C12 -194 14 -194 15 -193C29 -187 85 -163 114 -163C124 -163 131 -166 131 -174V-323C131 -330 136 -335 143 -335H156C162 -335 168 -330 168 -323V179C168 184 164 187 160 187C159 187 157 187 156 186ZM37 39C37 53 98 79 122 79C128 79 131 78 131 74V-29C131 -47 74 -70 49 -70C42 -70 37 -68 37 -64Z","b8c":"M238 -790C238 -790 264 -695 264 -617C264 -492 212 -374 149 -274C98 -195 56 -109 40 -13C37 3 29 9 19 9C8 9 0 6 0 -6V-245C66 -257 161 -393 197 -478C212 -512 221 -569 221 -628C221 -673 214 -720 197 -765C195 -771 194 -776 194 -780C194 -796 204 -805 210 -809C211 -810 213 -810 215 -810C222 -810 234 -804 238 -790Z","b8b":"M240 760C254 718 261 668 261 623C261 564 236 480 221 446C184 362 134 281 0 236V1C0 -9 8 -14 16 -14C25 -14 38 -8 40 8C57 103 131 190 182 269C245 368 306 487 306 612C306 690 286 761 278 793C275 804 269 808 262 808C250 808 237 796 237 777C237 772 238 766 240 760Z","b16c":"M272 -796C276 -791 279 -734 279 -686V-664C279 -622 268 -581 250 -544C250 -541 249 -539 249 -535C249 -533 249 -531 250 -528C253 -522 275 -462 275 -401C275 -388 274 -377 272 -365C262 -297 236 -269 164 -191C110 -133 54 -117 37 -11C35 0 23 2 17 2C11 2 0 -1 0 -8V-396H5C67 -398 138 -400 207 -540C230 -588 239 -637 239 -689C239 -718 236 -748 231 -778C230 -782 230 -784 230 -787C230 -801 237 -809 244 -811C247 -812 249 -813 252 -813C259 -813 266 -809 272 -796ZM209 -459C193 -434 176 -414 155 -390C108 -336 62 -312 41 -230C40 -229 40 -228 40 -227C40 -223 46 -217 54 -217H62C123 -217 177 -273 210 -322C228 -348 237 -379 237 -411C237 -418 237 -424 236 -431C234 -439 234 -449 229 -457C228 -460 221 -463 216 -463C213 -463 211 -462 209 -459Z","b16b":"M240 786C246 754 249 720 249 687C249 634 240 581 217 533C148 393 67 390 5 388H0V1C0 -4 7 -9 17 -9C24 -9 35 -7 37 4C61 158 258 201 282 358C284 369 285 381 285 394C285 455 263 515 260 521C259 523 259 525 259 528C259 532 260 534 260 537C282 583 291 637 291 691C291 725 287 759 281 790C276 813 269 812 257 812C245 811 237 803 240 786ZM226 456C231 456 238 453 239 449C244 442 244 432 246 424C247 417 247 410 247 404C247 371 238 341 220 315C187 266 123 210 62 210H54C46 210 40 215 40 220C40 221 40 222 41 223C62 305 118 328 165 383C186 406 203 426 219 452C221 455 223 456 226 456Z","p1":"M282 -109V-17C282 -2 270 9 256 9H26C11 9 0 -2 0 -17V-109C0 -123 11 -135 26 -135H256C270 -135 282 -123 282 -109Z","p2":"M282 24V116C282 131 270 142 256 142H26C11 142 0 131 0 116V24C0 10 11 -2 26 -2H256C270 -2 282 10 282 24Z","p4":"M78 -38C94 -58 108 -77 121 -98C123 -102 127 -110 127 -112C127 -113 127 -115 126 -116C124 -120 120 -121 115 -121C111 -121 103 -119 99 -118C94 -118 88 -115 83 -115C40 -115 1 -158 1 -211C1 -261 44 -310 117 -366C125 -372 135 -375 143 -375C150 -375 157 -373 158 -369C159 -366 160 -364 160 -362C160 -353 152 -345 144 -338C131 -338 120 -311 118 -302C115 -294 114 -285 114 -276C114 -245 129 -210 161 -204C166 -203 171 -203 177 -203C206 -203 239 -214 255 -220C256 -220 257 -221 258 -221C261 -222 263 -222 265 -222C268 -222 270 -221 270 -218C270 -206 244 -173 233 -161C195 -115 164 -78 164 -22C164 -18 165 -13 165 -9C169 49 205 97 231 138C234 143 235 148 235 153C235 163 231 172 231 172C231 172 83 348 66 365C61 370 54 373 48 373C38 373 28 366 28 352C28 347 29 342 32 336C36 325 93 274 93 202C93 165 78 122 33 75C23 65 19 54 19 46C19 32 29 22 29 22Z","p8":"M134 107C134 144 104 174 67 174C30 174 0 144 0 107C0 86 12 68 27 56C36 50 45 45 55 43C63 41 72 39 81 39C95 39 109 42 120 46C134 50 143 54 156 61C158 62 160 62 161 62C165 62 166 58 166 53C166 50 166 46 165 42C162 27 90 -172 72 -238C72 -250 95 -251 101 -251C112 -251 126 -249 136 -241C139 -239 237 112 237 112C241 130 246 146 247 151C247 161 237 166 235 167C233 167 230 167 224 163C217 157 167 97 134 97Z","p16":"M208 111C208 149 178 179 140 179C103 179 72 149 72 111C72 91 84 72 100 60C108 54 118 49 128 46C135 44 143 43 152 43C166 43 182 46 194 50C208 54 217 58 230 65C233 66 235 67 237 67C240 67 242 65 242 60C242 57 241 52 239 45C237 37 193 -101 184 -120C176 -139 149 -151 135 -151C136 -147 136 -144 136 -141C136 -103 105 -73 68 -73C30 -73 0 -103 0 -141C0 -161 12 -180 28 -192C36 -198 45 -203 55 -206C63 -208 71 -209 80 -209C94 -209 110 -206 122 -202C136 -198 142 -195 155 -188C157 -188 159 -190 159 -193C159 -194 158 -195 158 -196L63 -479C63 -480 62 -481 62 -482C62 -490 71 -500 93 -500C122 -500 127 -488 131 -477L247 -96C273 -11 292 56 292 56C292 56 317 144 319 157C319 159 320 160 320 161C320 167 312 171 310 172C305 172 302 170 299 168C292 162 242 102 208 101Z","n2":"M421 -91C421 -79 416 -77 409 -77C401 -77 398 -81 396 -87C396 -88 395 -89 395 -90C385 -114 377 -133 356 -133C351 -133 346 -132 339 -130C326 -125 319 -124 309 -119C289 -111 242 -95 201 -95C188 -95 175 -97 164 -101C186 -65 271 -35 293 -29C308 -25 350 -17 383 10C407 29 426 58 426 102C426 149 406 183 380 205C329 248 251 254 229 254C202 254 168 253 142 247C107 240 72 219 48 191C31 170 20 145 20 118C20 104 23 90 29 75C44 44 75 20 111 20C172 20 181 83 181 108C181 168 112 171 112 191C114 205 132 229 191 229C280 229 281 162 281 133C281 95 269 60 247 31C211 -17 183 -41 134 -71C79 -106 40 -155 23 -218C23 -220 22 -222 22 -224C22 -235 29 -248 40 -255C43 -257 46 -257 48 -257C70 -257 82 -196 141 -196C181 -196 196 -250 285 -250C328 -250 405 -246 421 -91Z","n3":"M213 248C208 248 203 249 198 249C112 249 26 192 26 139C26 106 45 62 107 58H112C156 58 178 90 178 123V131C175 168 150 170 145 172C140 174 125 172 125 186V190C127 207 158 215 167 215C252 215 260 162 260 138V131C260 57 201 28 138 25C128 24 114 19 114 8C114 -4 131 -4 139 -4C254 -4 263 -82 263 -95C263 -201 209 -213 187 -213C183 -213 179 -212 178 -212C170 -211 151 -211 150 -196V-191C150 -169 172 -154 173 -125C173 -115 172 -104 168 -94C157 -69 128 -53 101 -53C97 -53 94 -53 90 -54C73 -57 54 -67 42 -80C25 -95 20 -119 20 -141C22 -219 93 -249 191 -251H200C299 -251 401 -200 401 -112V-105C400 -91 398 -77 392 -64C388 -54 381 -44 373 -35C367 -27 359 -20 349 -14L328 -2L295 7C290 8 287 8 285 12C284 14 284 15 284 17C284 21 285 25 288 26C299 29 310 30 319 35C334 42 347 49 358 62C374 80 380 103 380 126C380 218 255 245 213 248Z","n4":"M362 -74V140C362 148 361 157 350 157C341 157 336 155 330 148L235 33C231 28 226 22 226 10V-74H91C171 -6 331 221 334 232C334 234 335 235 335 237C335 245 328 251 320 251C311 251 270 249 252 249C234 249 189 251 181 251C172 251 158 248 158 232C158 108 60 -31 30 -73L24 -81C24 -82 23 -83 23 -84C21 -88 20 -92 20 -95C20 -105 28 -112 40 -112H226V-175C226 -202 204 -210 186 -210C170 -210 163 -219 163 -229C163 -239 167 -250 182 -250H395C405 -250 415 -243 415 -229C415 -215 403 -209 393 -209C383 -209 362 -203 362 -171V-112H435C445 -112 450 -105 450 -93C450 -81 446 -74 435 -74Z","n6":"M260 100C272 88 289 83 305 83C313 83 322 85 330 87C361 95 385 127 385 159C385 163 385 166 384 170C379 203 351 227 321 238C297 248 268 251 242 251C166 250 95 213 59 145C37 103 20 50 20 3V-1C21 -47 29 -99 51 -139C72 -177 106 -218 145 -235C170 -246 200 -249 225 -249C270 -249 320 -242 356 -213C391 -185 414 -140 414 -95C414 -39 384 -5 352 19C325 39 294 50 263 50C231 50 198 38 172 15C170 13 168 13 166 13C160 13 157 21 157 37C160 222 219 227 240 227C260 227 273 222 273 212C273 198 254 186 248 174C243 165 241 155 241 145C241 130 246 115 256 104C257 102 259 101 260 100ZM222 2C254 2 281 -48 281 -110C281 -172 254 -222 222 -222C190 -222 164 -172 164 -110C164 -48 190 2 222 2Z","n8":"M334 36C370 59 394 92 394 142C394 244 247 259 220 259C104 259 25 206 25 122C25 53 64 16 112 -11C60 -36 20 -69 20 -132C20 -219 110 -259 209 -259C309 -259 416 -216 416 -81C416 -21 381 12 334 36ZM282 59C202 87 117 104 117 167C117 209 174 230 218 230C250 230 335 214 335 144C335 104 315 78 282 59ZM205 -226C138 -226 77 -192 77 -127C77 -87 112 -50 156 -33C229 -65 303 -86 303 -152C303 -192 272 -226 205 -226Z"};
+const P2={};for(const k in GL)P2[k]=new Path2D(GL[k]);
+/* ---------- guardar no aparelho ---------- */
+const DB={p:null,ab(){return this.p||(this.p=new Promise((ok,no)=>{const r=indexedDB.open('galomago-tocar',1);r.onupgradeneeded=()=>{r.result.createObjectStore('m',{keyPath:'id'});r.result.createObjectStore('a')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))},
+ async f(st,modo,fn){const d=await this.ab();return new Promise((ok,no)=>{const t=d.transaction(st,modo),r=fn(t.objectStore(st));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error)})}};
+/* ---------- estado ---------- */
+const PREF='tocar-pref';let O={nivel:1,volP:80,volB:70,cifra:true,conta:true,grade:true};try{Object.assign(O,JSON.parse(localStorage.getItem(PREF)||'{}'))}catch(e){}
+const salvaO=()=>{try{localStorage.setItem(PREF,JSON.stringify(O))}catch(e){}};
+let M=null,notas=[],passos=[],PT=[],T=0,vel=1,dt=0,modo='assistir',maos='ED',visao='cair',tocando=false,esperando=false,contando=0,loop=null,ultimo=0,prox=0,faixa=[48,73],passo=0,feitas=new Set,certas=0,erradas=0,tipo='banda',cancela=false,temAudio=false,urlA='';
+const apertadas=new Map,marcas=new Map;// teclas do usuário; brilho de acerto/erro
+const au=$('au');
+let ac=null,saida=null;
+function som(){if(!ac){ac=new AudioContext();saida=ac.createDynamicsCompressor();saida.connect(ac.destination)}if(ac.state==='suspended')ac.resume();return ac}
+function nota(p,quando,dur,v,vol=O.volP/100){if(!vol||!ac)return;const f=440*2**((p-69)/12),g=ac.createGain(),lp=ac.createBiquadFilter(),a=v*vol*.32,fim=quando+Math.max(.12,dur);lp.type='lowpass';lp.frequency.setValueAtTime(Math.min(9000,f*7),quando);lp.frequency.exponentialRampToValueAtTime(Math.max(300,f*2),quando+1.2);
+ g.gain.setValueAtTime(0,quando);g.gain.linearRampToValueAtTime(a,quando+.006);g.gain.exponentialRampToValueAtTime(a*.45,quando+.25);g.gain.setTargetAtTime(a*.12,quando+.25,1.1);g.gain.setTargetAtTime(0,fim,.09);
+ [[1,1],[2,.35],[3,.14],[4.01,.06]].forEach(([h,q])=>{const o=ac.createOscillator(),k=ac.createGain();o.frequency.value=f*h;k.gain.value=q;o.connect(k).connect(lp);o.start(quando);o.stop(fim+.6)});lp.connect(g).connect(saida)}
+const bipe=(q,forte)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=forte?1500:1000;g.gain.setValueAtTime(.25,q);g.gain.exponentialRampToValueAtTime(.001,q+.08);o.connect(g).connect(ac.destination);o.start(q);o.stop(q+.1)};
+/* ---------- biblioteca ---------- */
+const nomeTom=(k,m)=>N.nome(k,N.usaBemol(k,m))+(m?'m':'');
+const msg=t=>$('msg').textContent=t||'';
+async function listar(){let L=[];try{L=(await DB.f('m','readonly',s=>s.getAll()))||[]}catch(e){}L.sort((a,b)=>b.quando-a.quando);$('cMinhas').hidden=!L.length;
+ $('minhas').innerHTML=L.map(x=>`<div><button class="ab" data-id="${esc(x.id)}"><span class="tomb">${nomeTom(x.m.k,x.m.m)}</span><span><strong>${esc(x.t)}</strong><small>${x.m.tipo==='banda'?'Música completa':'Teclado'} · ${rel(x.m.dur)}</small></span></button><button data-del="${esc(x.id)}" aria-label="Apagar ${esc(x.t)}">Apagar</button></div>`).join('');
+ let C=[];try{C=JSON.parse(localStorage.getItem('tc-pdfsongs')||'[]')}catch(e){}cif=C.filter(s=>s.lines&&s.lines.some(l=>l.ns&&l.ns.length));$('cCifras').hidden=!cif.length;listaCifras()}
+let cif=[];const semA=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function listaCifras(){const q=semA($('busca').value);$('cifras').innerHTML=cif.map((s,i)=>[s,i]).filter(([s])=>!q||semA(s.t+' '+(s.a||'')).includes(q)).slice(0,40).map(([s,i])=>`<div><button class="ab" data-c="${i}"><span class="tomb">${nomeTom(s.k,s.m)}</span><span><strong>${esc(s.t)}</strong><small>${esc(s.a||'')}</small></span></button></div>`).join('')||'<p class="note">Nenhuma música com esse nome.</p>'}
+const rel=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+$('busca').oninput=listaCifras;
+$('cifras').onclick=e=>{const b=e.target.closest('[data-c]');if(b){const s=cif[+b.dataset.c];abrir({t:s.t,m:N.deCifra(s)})}};
+$('minhas').onclick=async e=>{const d=e.target.closest('[data-del]'),b=e.target.closest('[data-id]');if(d){if(d.dataset.ok){await DB.f('m','readwrite',s=>s.delete(d.dataset.del));await DB.f('a','readwrite',s=>s.delete(d.dataset.del));listar()}else{d.dataset.ok=1;d.textContent='Apagar mesmo?';setTimeout(()=>{if(d.isConnected){delete d.dataset.ok;d.textContent='Apagar'}},4000)}return}
+ if(b){const x=await DB.f('m','readonly',s=>s.get(b.dataset.id));let a=null;try{a=await DB.f('a','readonly',s=>s.get(b.dataset.id))}catch(e){}abrir(x,a)}};
+$('tBanda').onclick=$('tPiano').onclick=e=>{tipo=e.currentTarget.id==='tBanda'?'banda':'piano';$('tBanda').setAttribute('aria-pressed',tipo==='banda');$('tPiano').setAttribute('aria-pressed',tipo==='piano')};
+const progresso=(t,p)=>{$('prog').hidden=t==null;if(t!=null){$('ptxt').textContent=t;$('pbar').style.width=(p*100)+'%'}};
+$('pcan').onclick=()=>{cancela=true;if(grav)pararGrav(true)};
+let iaP=null;const ia=()=>iaP||(iaP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='tocar-ia.js';s.onload=()=>ok(TocarIA);s.onerror=()=>{iaP=null;no(new Error('ia'))};document.head.appendChild(s)}));
+let ocupado=false;
+async function processar(blob,titulo){if(ocupado)return;ocupado=true;cancela=false;msg('');const tp=tipo;try{
+ progresso('Abrindo o arquivo…',0);let b;
+ try{const c=new OfflineAudioContext(1,22050,22050);b=await c.decodeAudioData(await blob.arrayBuffer())}catch(e){msg('Não consegui abrir o som desse arquivo. Tente outro vídeo ou um MP3.');return}
+ const MAX=600*22050,n=Math.min(b.length,MAX),x=new Float32Array(n);for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/b.numberOfChannels}
+ let pico=0;for(let i=0;i<n;i++){const a=Math.abs(x[i]);if(a>pico)pico=a}if(pico<.003){msg('Esse arquivo está sem som.');return}
+ progresso('Preparando o ouvido do app…',0);const A=await ia(),t0=performance.now();
+ const o=await A.ouvir(x,p=>{if(cancela)return false;const s=(performance.now()-t0)/1000,f=p>.04?Math.ceil(s/p-s):0;progresso('Ouvindo a música e tirando as notas…'+(f?' faltam uns '+(f>90?Math.round(f/60)+' min':f+' s'):''),p)});
+ if(!o){msg('Cancelado.');return}
+ progresso('Escrevendo as notas…',1);await new Promise(r=>setTimeout(r,30));
+ const m=N.deAudio(o,n/22050,tp);if(!m||(tp==='banda'&&!m.mel.length&&!m.ac.length)){msg('Não encontrei notas nessa gravação. Tente com o som mais alto e mais limpo.');return}
+ const reg={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:titulo,quando:Date.now(),m};
+ try{await DB.f('m','readwrite',s=>s.put(reg));await DB.f('a','readwrite',s=>s.put(blob,reg.id))}catch(e){msg('Faltou espaço para guardar tudo. A música abre agora, mas pode não ficar salva com o som.')}
+ listar();abrir(reg,blob);if(b.length>MAX)avisar('Usei só os primeiros 10 minutos.')
+}catch(e){console.error(e);msg('Algo falhou ao ouvir a música. Feche outros apps e tente de novo.')}finally{ocupado=false;progresso(null)}}
+$('arq').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)processar(f,f.name.replace(/\.[^.]+$/,'').slice(0,80))};
+$('mid').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const m=N.lerMidi(await f.arrayBuffer()),r={id:Date.now().toString(36),t:f.name.replace(/\.[^.]+$/,''),quando:Date.now(),m};try{await DB.f('m','readwrite',s=>s.put(r))}catch(_){}listar();abrir(r)}catch(_){msg('Esse arquivo não é um MIDI que eu consiga ler.')}};
+let grav=null;
+async function pararGrav(jogar){const g=grav;if(!g)return;grav=null;clearInterval(g.i);$('gravar').textContent='Gravar o som';progresso(null);g.r.onstop=()=>{g.s.getTracks().forEach(t=>t.stop());if(!jogar)processar(new Blob(g.p,{type:g.r.mimeType}),'Gravação '+new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))};g.r.stop()}
+$('gravar').onclick=async()=>{if(grav)return pararGrav();if(ocupado)return;msg('');try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}),r=new MediaRecorder(s),p=[],t=Date.now();r.ondataavailable=e=>p.push(e.data);r.start(1000);
+ grav={r,s,p,i:setInterval(()=>progresso('Gravando '+rel((Date.now()-t)/1000)+'. Deixe a música tocar perto do celular.',0),300)};$('gravar').textContent='Parar e tirar as notas'}catch(e){msg('Não consegui usar o microfone. Libere a permissão e tente de novo.')}};
+$('exemplo').onclick=()=>{const mel=[67,71,74,71,69,74,78,74,71,76,79,76,72,76,79,74],T0=60/76,ch=['G','D/F#','Em7','C'],L=[],acs=[];for(let v=0;v<2;v++)ch.forEach((n,i)=>{const b0=(v*4+i)*4;acs.push({...N.lerAcorde(n),b0,b1:b0+4,s:b0*T0,e:(b0+4)*T0});for(let j=0;j<4;j++){const p=mel[i*4+j];if(v&&j===1)L.push({p,s:(b0+1)*T0,e:(b0+1.5)*T0,v:.8},{p:[72,76,78,79][i],s:(b0+1.5)*T0,e:(b0+2)*T0,v:.7});else L.push({p,s:(b0+j)*T0,e:(b0+j+1)*T0-.03,v:.8})}});
+ abrir({t:'Exemplo em sol',m:{tipo:'banda',B:Array.from({length:35},(_,i)=>i*T0),ac:acs,mel:L,notas:[],k:7,m:0,porC:4,fase:0,dur:32*T0}})};
+/* ---------- abrir e montar ---------- */
+function abrir(r,blob){som();M={...r.m,id:r.id,t:r.t};T=0;dt=0;vel=1;loop=null;parar();if(urlA)URL.revokeObjectURL(urlA);urlA='';temAudio=!!blob;au.removeAttribute('src');if(blob){urlA=URL.createObjectURL(blob);au.src=urlA;au.preservesPitch=true}
+ $('bib').hidden=true;$('toc').hidden=false;$('tit').textContent=M.t;$('op').hidden=true;$('opb').setAttribute('aria-pressed',false);$('lb').hidden=!temAudio;$('porC').value=M.porC;$('nivel').value=O.nivel;montar();ui();redim()}
+function montar(){notas=N.arranjo(M,O.nivel);if(O.grade)notas=N.alinhar(notas,M.B);notas.forEach((x,i)=>x.i=i);PT=null;const ps=notas.map(x=>x.p+dt);let a=Math.min(60,...ps),b=Math.max(72,...ps);while(a%12&&a%12!==5)a--;while(b%12!==11&&b%12!==4)b++;while(b-a<23){b++;while(b%12!==11&&b%12!==4)b++}faixa=[a,b];geo();passosNovos();buscar(T)}
+function passosNovos(){passos=N.agrupar(notas.filter(x=>maos.includes(x.h)),.07);reposiciona()}
+function reposiciona(){passo=passos.findIndex(g=>g.s>=T-.03);if(passo<0)passo=passos.length;feitas=new Set;esperando=false;notas.forEach(x=>{if(x.s>=T-.03)x.ok=0})}
+function buscar(t){T=Math.max(0,Math.min(M.dur,t));prox=notas.findIndex(x=>x.s>=T-.02);if(prox<0)prox=notas.length;reposiciona();if(temAudio){au.currentTime=T;auT=T}}
+const banda=()=>temAudio&&dt===0&&O.volB>0&&modo!=='esperar'&&!mic;let auT=0;
+function ui(){$('vel').textContent=Math.round(vel*100)+'%';$('tom').textContent=nomeTom(N.mod(M.k+dt,12),M.m);$('volP').value=O.volP;$('volB').value=O.volB;$('oCifra').checked=O.cifra;$('oConta').checked=O.conta;$('oGrade').checked=O.grade;$('modo').value=modo;$('maos').value=maos;$('visao').setAttribute('aria-pressed',visao==='partitura');$('play').textContent=tocando?'❚❚':'▶';$('play').setAttribute('aria-label',tocando?'Pausar':'Tocar');$('loop').textContent=!loop?'Repetir trecho':loop.b==null?'Marcar o fim':'Parar de repetir';$('loop').setAttribute('aria-pressed',!!loop);$('bExp').hidden=!!window.GaloApp}
+let avT;function avisar(t,ms=4500){$('aviso').textContent=t;$('aviso').hidden=!t;clearTimeout(avT);if(ms)avT=setTimeout(()=>$('aviso').hidden=true,ms)}
+/* ---------- transporte ---------- */
+let trava=null;
+function parar(){tocando=false;esperando=false;contando=0;$('conta').hidden=true;au.pause();if(trava){trava.release().catch(()=>{});trava=null}if(M)ui()}
+function tocar(){som();if(T>=M.dur-.05){certas=erradas=0;buscar(loop&&loop.b!=null?loop.a:0)}if(T===0)certas=erradas=0;tocando=true;try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>{if(tocando)trava=w;else w.release()}).catch(()=>{})}catch(e){}
+ if(O.conta){const b=batida()/vel,n=M.porC;contando=performance.now()+n*b*1000;contP=b;for(let i=0;i<n;i++)bipe(ac.currentTime+i*b+.02,!i)}ultimo=performance.now();ui();if(modo!=='assistir'&&!midiOk&&!mic&&!avisou){avisou=true;avisar('Toque nas teclas da tela, ou ligue o seu teclado em Opções.',6000)}}
+let contP=.6,avisou=false;
+const batida=()=>{const b=Math.max(0,Math.min(M.B.length-2,Math.floor(N.paraBatida(M.B,T))));return M.B[b+1]-M.B[b]};
+$('play').onclick=()=>tocando?parar():tocar();
+function fim(){parar();const q=certas+erradas,tot=passos.reduce((a,g)=>a+g.n.length,0);if(modo==='junto'&&tot)avisar(`Você acertou ${certas} de ${tot} notas (${Math.round(certas/tot*100)}%).`,9000);else if(modo==='esperar'&&q)avisar(erradas?`Chegou ao fim com ${erradas} ${erradas===1?'nota errada':'notas erradas'}.`:'Chegou ao fim sem errar!',9000)}
+function quadro(agora){requestAnimationFrame(quadro);if(!M||$('toc').hidden)return;const d=Math.min(.1,(agora-ultimo)/1000);ultimo=agora;
+ if(mic)ouvirMic(agora);
+ if(tocando){if(contando){const f=contando-agora;$('conta').hidden=f<=0;if(f<=0)contando=0;else $('conta').textContent=M.porC-Math.ceil(f/1000/contP)+1}
+  if(!contando){const lim=modo==='esperar'&&passos[passo]?passos[passo].s:Infinity;
+   if(banda()){au.volume=O.volB/100;if(au.playbackRate!==vel)au.playbackRate=vel;if(au.paused&&!au.ended){au.currentTime=T;auT=T;au.play().catch(()=>{})}else{const a=au.currentTime;if(a!==auT||T>auT+.3){const pr=T+d*vel;T=Math.abs(a-pr)>.25?a:pr+(a-pr)*.08}}if(au.ended)T+=d*vel}
+   else{if(!au.paused)au.pause();T+=d*vel}
+   if(T>=lim){T=lim;esperando=true}else esperando=false;
+   if(loop&&loop.b!=null&&T>=loop.b)buscar(loop.a);
+   while(prox<notas.length&&notas[prox].s<=T+.02){const x=notas[prox++],minha=modo!=='assistir'&&maos.includes(x.h);if(!minha&&!(mic&&modo!=='assistir')&&T-x.s<.2)nota(x.p+dt,ac.currentTime+.005,(x.e-x.s)/vel,x.v)}
+   if(modo==='junto')while(passo<passos.length&&passos[passo].s<T-.3){passos[passo].n.forEach(x=>{if(!x.ok)x.ok=-1});passo++}
+   if(T>=M.dur)fim()}}
+ if(!arrasta)$('pos').value=T/M.dur*1000;$('tp').textContent=rel(T)+' / '+rel(M.dur);desenha(agora)}
+/* ---------- teclas do usuário (tela, cabo ou microfone) ---------- */
+function apertou(p,origem){som();apertadas.set(p,origem);if(origem==='tela')nota(p,ac.currentTime,.7,.8,Math.max(.4,O.volP/100));if(modo==='assistir'||!tocando||contando)return;const pc=N.mod(p-dt,12);
+ if(modo==='esperar'){const g=passos[passo];if(!g||(!esperando&&g.s-T>.35*vel))return;const alvo=g.n.find(x=>N.mod(x.p,12)===pc&&!feitas.has(x.i));if(alvo){acerto(alvo,p)}else if(!g.n.some(x=>N.mod(x.p,12)===pc)){erradas++;marcas.set(p,{c:'#ff2d55',t:performance.now()})}}
+ else{let m=null;for(let i=Math.max(0,passo-1);i<passos.length&&passos[i].s<T+.3;i++)for(const x of passos[i].n)if(!x.ok&&N.mod(x.p,12)===pc&&Math.abs(x.s-T)<.3&&(!m||Math.abs(x.s-T)<Math.abs(m.s-T)))m=x;if(m){m.ok=1;certas++;marcas.set(p,{c:'#ffd166',t:performance.now()})}else{erradas++;marcas.set(p,{c:'#ff2d55',t:performance.now()})}}}
+function acerto(x,p){feitas.add(x.i);x.ok=1;certas++;marcas.set(p,{c:'#ffd166',t:performance.now()});const g=passos[passo];if(g.n.every(y=>feitas.has(y.i)))avanca()}
+function avanca(){feitas=new Set;passo++;esperando=false}
+const soltou=p=>apertadas.delete(p);
+function midiMsg(s,p,v){const c=s>>4;if(c===9&&v)apertou(p,'cabo');else if(c===8||c===9)soltou(p)}
+window.galoMidi=midiMsg;window.galoMidiEstado=n=>{midiOk=!!n;$('bMidi').textContent=n?'Teclado ligado: '+n:'Ligar teclado por cabo (MIDI)';avisar(n?'Teclado ligado: '+n:'Nenhum teclado encontrado. Confira o cabo USB e o adaptador OTG.')};
+let midiOk=false;
+$('bMidi').onclick=async()=>{if(window.GaloApp){GaloApp.ligarMidi();return}if(!navigator.requestMIDIAccess){avisar('Este navegador não aceita teclado por cabo. Use o Chrome ou o microfone.');return}
+ try{const a=await navigator.requestMIDIAccess(),liga=()=>{const L=[...a.inputs.values()].filter(i=>i.state==='connected');L.forEach(i=>i.onmidimessage=e=>midiMsg(e.data[0],e.data[1],e.data[2]));return L};a.onstatechange=()=>{const L=liga();if(L.length&&!midiOk)galoMidiEstado(L[0].name);if(!L.length&&midiOk)galoMidiEstado('')};const L=liga();galoMidiEstado(L.length?L[0].name:'')}catch(e){avisar('O navegador não liberou o teclado. Permita o acesso a MIDI e tente de novo.')}};
+let mic=null;
+$('bMic').onclick=async()=>{if(mic){mic.s.getTracks().forEach(t=>t.stop());mic=null}else{try{som();const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}),a=ac.createAnalyser();a.fftSize=8192;a.smoothingTimeConstant=0;ac.createMediaStreamSource(s).connect(a);mic={s,a,d:new Float32Array(a.frequencyBinCount),x:new Float32Array(1024),niv:[],atq:0,ult:0};avisar('Ouvindo o seu teclado. Nesse modo o app fica mudo para não se confundir com o próprio som.',6000)}catch(e){avisar('Não consegui usar o microfone. Libere a permissão e tente de novo.')}}
+ $('bMic').setAttribute('aria-pressed',!!mic);$('bMic').textContent=mic?'Parar de ouvir pelo microfone':'Ouvir meu teclado pelo microfone'};
+function soa(p){const{d,a}=mic,bin=ac.sampleRate/a.fftSize,f=440*2**((p-69)/12);let s=0,q=0;for(const h of f<180?[2,3,4]:[1,2,3]){const c=f*h/bin,i=Math.round(c);if(i+12>=d.length)break;const w=Math.max(1,Math.round(c*.012));let v=-200;for(let j=i-w;j<=i+w;j++)v=Math.max(v,d[j]);let r=0,n=0;for(let j=w+3;j<=w+9;j++){r+=d[i-j]+d[i+j];n+=2}s+=h<3||f<180?v-r/n:0;q+=h<3||f<180?1:0;if(h===(f<180?2:1)&&v<-78)return false}return s/q>13}
+function ouvirMic(t){mic.a.getFloatTimeDomainData(mic.x);let e=0;for(const v of mic.x)e+=v*v;const db=10*Math.log10(e/1024+1e-9);mic.niv.push([t,db]);while(mic.niv[0][0]<t-160)mic.niv.shift();const mn=Math.min(...mic.niv.map(x=>x[1]));if(db>-55&&db-mn>5&&t-mic.ult>110)mic.atq=mic.atq||t;
+ if(!mic.atq||t-mic.atq<70)return;if(t-mic.atq>450){mic.atq=0;return}if(modo==='assistir'||!tocando||contando)return;mic.a.getFloatFrequencyData(mic.d);
+ const g=modo==='esperar'?passos[passo]:passos.slice(Math.max(0,passo-1),passo+3).find(g=>Math.abs(g.s-T)<.35&&g.n.some(x=>!x.ok));if(!g||(modo==='esperar'&&!esperando&&g.s-T>.35*vel))return;const L=g.n.filter(x=>soa(x.p+dt));if(L.length>=Math.ceil(g.n.length*.6)){mic.atq=0;mic.ult=t;g.n.forEach(x=>{x.ok=1;certas++;marcas.set(x.p+dt,{c:'#ffd166',t})});if(modo==='esperar')avanca()}}
+/* ---------- desenho ---------- */
+const cv=$('cv'),g=cv.getContext('2d');let W=0,H=0,K={},kh=90,ky=0;
+function redim(){const r=$('palco').getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1);if(!r.width||!r.height)return;W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);geo()}
+function geo(){K={};const[a,b]=faixa,br=[];for(let p=a;p<=b;p++)if(!N.preta(p))br.push(p);const w=W/br.length;kh=Math.min(Math.max(70,Math.min(150,w*5.5)),H*.32);ky=H-kh;br.forEach((p,i)=>K[p]={x:i*w,w,b:0});for(let p=a;p<=b;p++)if(N.preta(p)){const q=K[p-1],l=w*.62;K[p]={x:q.x+w-l/2,w:l,b:1}}}
+new ResizeObserver(redim).observe($('palco'));
+const cx=(x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,Math.min(r,w/2,h/2))};
+function teclado(t){g.fillStyle='#0a0c10';g.fillRect(0,ky,W,kh);const at=new Map;if(tocando||T>0)for(const x of notas){if(x.s>T+.02)break;if(x.e>T)at.set(x.p+dt,x)}if(esperando)passos[passo].n.forEach(x=>{if(!feitas.has(x.i))at.set(x.p+dt,x)});
+ for(const pr of[0,1])for(const p in K){const k=K[p];if(k.b!==pr)continue;const x=at.get(+p),m=marcas.get(+p),h=pr?kh*.62:kh;let c=pr?'#1a1c20':'#f4f4f0';if(x)c=maos.includes(x.h)||modo==='assistir'?COR[x.h]:'#8d96aa';if(apertadas.has(+p))c='#6fb2ff';if(m){if(t-m.t<350)c=m.c;else marcas.delete(+p)}
+  g.fillStyle=c;cx(k.x+(pr?0:.5),ky,k.w-(pr?0:1),h-1,4);g.fill();if(pr){g.strokeStyle='#000';g.lineWidth=1;g.stroke()}
+  if(x&&k.w>8){g.fillStyle='#0b0d11';g.font=`800 ${Math.min(15,k.w*.85)}px system-ui`;g.textAlign='center';g.fillText(x.f,k.x+k.w/2,ky+h-(pr?8:22))}
+  if(!pr&&p%12===0){g.fillStyle='#667';g.font='600 10px system-ui';g.textAlign='center';g.fillText('dó'+(p/12-1),k.x+k.w/2,H-6)}}
+ g.fillStyle='#ffd166';g.fillRect(0,ky-2,W,2)}
+const JAN=()=>Math.max(2.4,Math.min(4.5,ky/130));
+function caindo(){const J=JAN(),y=s=>ky-(s-T)/J*ky,bem=N.usaBemol(N.mod(M.k+dt,12),M.m);g.fillStyle='#0f1218';g.fillRect(0,0,W,ky);
+ for(const p in K)if(p%12===0||p%12===5){g.fillStyle='#1b202b';g.fillRect(K[p].x,0,1,ky)}
+ const b0=Math.ceil(N.paraBatida(M.B,T)),b1=N.paraBatida(M.B,T+J);for(let b=b0;b<=b1;b++){if(N.mod(b-M.fase,M.porC)===0){g.fillStyle='#39425a';g.fillRect(0,y(N.paraTempo(M.B,b)),W,1)}}
+ if(loop){g.fillStyle='#ffd16622';const a=y(loop.a),b=loop.b==null?0:y(loop.b);g.fillRect(0,Math.max(0,b),W,Math.min(ky,a)-Math.max(0,b))}
+ for(const x of notas){if(x.s>T+J)break;if(x.e<T)continue;const k=K[x.p+dt];if(!k)continue;const a=Math.max(-20,y(x.e)),z=Math.min(ky,y(x.s)),minha=maos.includes(x.h),c=x.ok===1?'#ffd166':COR[x.h];g.globalAlpha=minha?1:.28;const wd=Math.max(k.w-1.5,7),xx=k.x+k.w/2-wd/2;g.fillStyle=c;if(k.b)g.globalAlpha*=.86;cx(xx,a+1,wd,Math.max(5,z-a-2),5);g.fill();
+  if(minha&&y(x.s)<ky+2){const f=Math.max(10,Math.min(14,wd*.8));g.textAlign='center';if(z-a>f+5&&wd>13){g.fillStyle='#0b0d11';g.font=`800 ${f}px system-ui`;g.fillText(N.nome(x.p+dt,bem),xx+wd/2,z-6)}g.fillStyle=c;g.font=`700 ${f}px system-ui`;if(y(x.s)<ky-4)g.fillText(x.f,xx+wd/2,z+f+1)}g.globalAlpha=1}
+ if(O.cifra){g.textAlign='left';for(const c of M.ac){if(c.e<T||c.s>T+J)continue;const yy=Math.min(ky-10,y(c.s)-8),tx=c.n?trNome(c,bem):N.nomeAcorde(c,dt,bem),ag=c.s<=T+.02;g.font=`800 ${ag?26:18}px Manrope,system-ui`;const w=g.measureText(tx).width;if(!ag&&yy>ky-44)continue;g.fillStyle='#0c0e12cc';cx(4,yy-(ag?24:17),w+12,ag?32:24,8);g.fill();g.fillStyle=ag?'#ffd166':'#c9d1e0';g.fillText(tx,10,yy)}}}
+const trNome=(c,bem)=>dt?N.nomeAcorde(c,dt,bem):c.n;
+/* partitura que anda */
+function glifo(k,x,y,e,c){g.save();g.translate(x,y);g.scale(e/250,-e/250);g.fillStyle=c;g.fill(P2[k]);g.restore()}
+function folha(){if(!PT){const k=N.mod(M.k+dt,12);PT={arm:N.armadura(k,M.m)};PT.c=N.partitura(notas.map(x=>({...x,p:x.p+dt,orig:x})),M.B,M.porC,M.fase,PT.arm)}
+ g.fillStyle='#fbfaf7';g.fillRect(0,0,W,ky);const e=Math.max(6,Math.min(11,ky/27)),meio=ky/2+(O.cifra?e:0),yD=meio-e*3.6,yE=meio+e*7.6,ppb=e*7,tinta='#22211e',arm=PT.arm,xIni=e*4.4+Math.abs(arm)*e+e*2.2,xc=xIni+Math.min(W*.18,110),bN=N.paraBatida(M.B,T),X=b=>xc+(b-bN)*ppb,yd=(d,h)=>h==='D'?yD-(d-30)*e/2:yE-(d-18)*e/2;
+ g.fillStyle='#b9b5aa';for(const y0 of[yD,yE])for(let i=0;i<5;i++)g.fillRect(0,y0-i*e,W,1);
+ g.fillStyle='#ffd16666';g.fillRect(xc-1,yD-e*7,e*1.3+2,yE-yD+e*9);
+ g.save();g.beginPath();g.rect(xIni-e*.6,0,W,ky);g.clip();
+ const ini=X(PT.c[0]?PT.c[0].b0:0);
+ PT.c.forEach((c,ci)=>{const x0=X(c.b0),larg=M.porC*ppb;if(x0>W+40||x0+larg<-40)return;g.fillStyle='#6b675d';g.fillRect(x0+larg-e*.7,yD-4*e,1.2,yE-yD+4*e);
+  for(const h of['E','D']){const L=c[h],y0=h==='D'?yD:yE,md=h==='D'?34:22;if(L.every(i=>!i.n)){glifo('p1',x0+larg/2-e,y0-3*e,e,tinta);continue}
+   const gr=[];let u=null;L.forEach(it=>{const bt=Math.floor(it.b/4);if(it.n&&it.d<4){if(u&&u.bt===bt)u.L.push(it);else gr.push(u={bt,L:[it]})}else{u=null;if(it.n)gr.push({L:[it]})}});
+   L.forEach(it=>{if(it.n)return;const x=X(c.b0+it.b/4),q=it.d>=16?'p1':it.d>=8?'p2':it.d>=4?'p4':it.d>=2?'p8':'p16';glifo(q,x,q==='p1'?y0-3*e:y0-2*e,e,tinta);if([3,6,12].includes(it.d)){g.fillStyle=tinta;g.beginPath();g.arc(x+e*1.7,y0-2.5*e,e*.2,0,7);g.fill()}});
+   gr.forEach(G=>{const ds=G.L.flatMap(i=>i.k.map(z=>z.d)),cima=(Math.max(...ds)-md)+(Math.min(...ds)-md)<0,al=cima?Math.min(...G.L.map(i=>yd(i.k.at(-1).d,h)))-3.4*e:Math.max(...G.L.map(i=>yd(i.k[0].d,h)))+3.4*e,hs=[];
+    G.L.forEach(it=>{const x=X(c.b0+it.b/4),n0=it.n[0].orig,cor=it.n.some(z=>z.orig.ok===1)?'#b27a00':it.t<=bN+.02&&it.t+it.d/4>bN+.02?ESC[h]:maos.includes(h)?tinta:'#a9a59b',gl=it.d>=16?'inteira':it.d>=8?'meia':'cheia';let ant=null,lado=0;
+     it.k.forEach((z,zi)=>{const y=yd(z.d,h);lado=ant!=null&&z.d-ant===1&&!lado?1:0;ant=z.d;const xx=x+lado*e*1.15;g.fillStyle='#8b877c';for(let d=(h==='D'?40:28);d<=z.d;d+=2)g.fillRect(x-e*.4,yd(d,h),e*2,1.2);for(let d=(h==='D'?28:16);d>=z.d;d-=2)g.fillRect(x-e*.4,yd(d,h),e*2,1.2);
+      glifo(gl,xx,y,e,cor);if(z.mostra)glifo(z.alt>0?'sust':z.alt<0?'bemol':'beq',x-e*1.25-(zi%2)*e*.9,y,e,cor);if([3,6,12].includes(it.d)){g.fillStyle=cor;g.beginPath();g.arc(xx+e*1.7,y-(z.d%2?0:e*.5),e*.2,0,7);g.fill()}
+      if(it.liga){g.strokeStyle=cor;g.lineWidth=1.3;g.beginPath();const xa=x-e*1.6;g.moveTo(xa,y+e*.7);g.quadraticCurveTo((xa+x)/2,y+e*1.3,x+e*.2,y+e*.7);g.stroke()}});
+     if(!it.liga&&maos.includes(h)&&e>7){g.fillStyle=ESC[h];g.font=`700 ${e*1.25}px system-ui`;g.textAlign='center';const fs=it.n.map(z=>z.f);if(h==='D')g.fillText(fs.join(''),x+e*.6,Math.min(y0-5.2*e,yd(it.k.at(-1).d,h)-(cima?4.2:1.6)*e));else g.fillText(fs.join(''),x+e*.6,Math.max(y0+2.6*e,yd(it.k[0].d,h)+(cima?2:4.8)*e))}
+     if(it.d<16){const xs=cima?x+e*1.12:x+.6,ya=yd(cima?it.k[0].d:it.k.at(-1).d,h);g.fillStyle=cor;g.fillRect(xs-.6,Math.min(ya,al),1.4,Math.abs(ya-al));hs.push([xs,it,cor])}});
+    if(G.bt!=null){if(hs.length===1){const[xs,it,cor]=hs[0];glifo((it.d===1?'b16':'b8')+(cima?'c':'b'),xs-.6,al,e,cor)}else{const s=cima?1:-1,bar=(a,b,n)=>{g.fillStyle=tinta;g.fillRect(a-.6,al+(s>0?n*e*.75:-n*e*.75-e*.5),b-a+1.2,e*.5)};bar(hs[0][0],hs.at(-1)[0],0);hs.forEach(([xs,it],i)=>{if(it.d!==1)return;const nx=hs[i+1];if(nx&&nx[1].d===1)bar(xs,nx[0],1);else if(!(hs[i-1]&&hs[i-1][1].d===1))nx?bar(xs,xs+e,1):bar(xs-e,xs,1)})}}})}});
+ if(O.cifra){const bem=arm<0;g.font=`800 ${e*2}px Manrope,system-ui`;g.textAlign='left';M.ac.forEach(c=>{const x=X(c.b0);if(x<-80||x>W)return;g.fillStyle='#1f4fbf';g.fillText(c.n?trNome(c,bem):N.nomeAcorde(c,dt,bem),x,Math.max(e*2.2,yD-e*8.2))})}
+ g.restore();
+ glifo('sol',e*.6,yD-e,e,tinta);glifo('fa',e*.6,yE-3*e,e,tinta);const sD=[38,35,39,36,33,37,34],bD=[34,37,33,36,32,35,31];for(let i=0;i<Math.abs(arm);i++){const d=(arm>0?sD:bD)[i],x=e*3.9+i*e;glifo(arm>0?'sust':'bemol',x,yd(d,'D'),e,tinta);glifo(arm>0?'sust':'bemol',x,yd(d-14,'E'),e,tinta)}
+ const xf=e*3.9+Math.abs(arm)*e+e*.3;for(const y0 of[yD,yE]){glifo('n'+M.porC,xf,y0-3*e,e,tinta);glifo('n4',xf,y0-e,e,tinta)}g.fillStyle='#6b675d';g.fillRect(1,yD-4*e,2,yE-yD+4*e)}
+function desenha(t){if(!W)return;visao==='partitura'?folha():caindo();teclado(t);if(esperando){g.textAlign='right';g.font='700 14px system-ui';g.fillStyle=visao==='partitura'?'#7a5400':'#ffd166';g.fillText('sua vez',W-10,ky-10)}}
+/* ---------- controles ---------- */
+$('modo').onchange=e=>{modo=e.target.value;certas=erradas=0;reposiciona()};
+$('maos').onchange=e=>{maos=e.target.value;passosNovos()};
+$('visao').onclick=()=>{visao=visao==='cair'?'partitura':'cair';ui()};
+const mv=d=>{vel=Math.max(.25,Math.min(1.5,Math.round((vel+d)*20)/20));ui()};$('vm').onclick=()=>mv(-.1);$('vp').onclick=()=>mv(.1);
+$('opb').onclick=()=>{const a=$('op').hidden;$('op').hidden=!a;$('opb').setAttribute('aria-pressed',a)};
+const barraEm=t=>{const b=N.paraBatida(M.B,t);return Math.max(0,N.paraTempo(M.B,M.fase+Math.round((b-M.fase)/M.porC)*M.porC))};
+$('loop').onclick=()=>{if(!loop){loop={a:barraEm(T),b:null};avisar('Início marcado. Deixe tocar até o fim do trecho e toque em “Marcar o fim”.')}else if(loop.b==null){let b=Math.min(M.dur,barraEm(T));if(b-loop.a<.5){const x=N.paraBatida(M.B,loop.a)+M.porC;b=Math.min(M.dur,N.paraTempo(M.B,x))}loop.b=b;buscar(loop.a)}else loop=null;ui()};
+$('nivel').onchange=e=>{O.nivel=+e.target.value;salvaO();montar()};
+$('volP').oninput=e=>{O.volP=+e.target.value;salvaO()};$('volB').oninput=e=>{O.volB=+e.target.value;salvaO()};
+const mt=d=>{dt=Math.max(-6,Math.min(6,dt+d));montar();ui();if(temAudio&&dt)avisar('No tom novo a gravação fica muda; toca só o teclado do app.')};$('tm').onclick=()=>mt(-1);$('tpp').onclick=()=>mt(1);
+$('oCifra').onchange=e=>{O.cifra=e.target.checked;salvaO()};$('oConta').onchange=e=>{O.conta=e.target.checked;salvaO()};$('oGrade').onchange=e=>{O.grade=e.target.checked;salvaO();montar()};
+const guardaM=()=>{if(!M.id)return;const{id,t,...m}=M;DB.f('m','readwrite',s=>s.put({id,t,quando:Date.now(),m})).then(listar).catch(()=>{})};
+$('porC').onchange=e=>{M.porC=+e.target.value;M.fase%=M.porC;montar();guardaM()};$('fase').onclick=()=>{M.fase=(M.fase+1)%M.porC;montar();guardaM()};
+$('bExp').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([N.fazerMidi(notas,M.B,dt)],{type:'audio/midi'}));a.href=u;a.download=M.t.replace(/[^\p{L}\p{N} _-]/gu,'').trim()+'.mid';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)};
+let arrasta=false;$('pos').oninput=e=>{arrasta=true;buscar(e.target.value/1000*M.dur)};$('pos').onchange=()=>arrasta=false;
+$('volta').onclick=()=>{parar();if(document.fullscreenElement)document.exitFullscreen();$('toc').hidden=true;$('bib').hidden=false};
+$('cheia').onclick=async()=>{if(document.fullscreenElement){document.exitFullscreen();return}try{await document.documentElement.requestFullscreen();try{await screen.orientation.lock('landscape')}catch(e){}}catch(e){avisar('Este aparelho não deixou abrir em tela cheia.')}};
+document.addEventListener('fullscreenchange',()=>{$('cheia').textContent=document.fullscreenElement?'Sair':'Tela cheia';if(window.GaloApp&&GaloApp.deitar)GaloApp.deitar(!!document.fullscreenElement)});
+const dedosTela=new Map,teclaEm=e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(y<ky)return null;let a=null;for(const p in K){const k=K[p];if(x>=k.x&&x<k.x+k.w&&(!k.b||y<ky+kh*.62)&&(a==null||k.b))a=+p}return a};
+let puxa=null;
+cv.addEventListener('pointerdown',e=>{const p=teclaEm(e);cv.setPointerCapture(e.pointerId);if(p!=null){dedosTela.set(e.pointerId,p);apertou(p,'tela')}else puxa={id:e.pointerId,x:e.clientX,y:e.clientY,T}});
+cv.addEventListener('pointermove',e=>{if(puxa&&puxa.id===e.pointerId){const d=visao==='cair'?(e.clientY-puxa.y)/ky*JAN():(puxa.x-e.clientX)/90*batida();if(Math.abs(e.clientY-puxa.y)+Math.abs(e.clientX-puxa.x)>8)buscar(puxa.T+d)}});
+const solta=e=>{if(dedosTela.has(e.pointerId)){soltou(dedosTela.get(e.pointerId));dedosTela.delete(e.pointerId)}if(puxa&&puxa.id===e.pointerId)puxa=null};cv.addEventListener('pointerup',solta);cv.addEventListener('pointercancel',solta);
+addEventListener('keydown',e=>{if(e.code==='Space'&&M&&!$('toc').hidden&&!/BUTTON|INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();$('play').click()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&tocando)parar()});
+window.pausar=()=>{if(tocando)parar();if(mic)$('bMic').click();if(grav)pararGrav(true)};window.entrar=()=>{if($('toc').hidden)listar()};
+listar();requestAnimationFrame(quadro);
+</script>
+</body>
+</html>
